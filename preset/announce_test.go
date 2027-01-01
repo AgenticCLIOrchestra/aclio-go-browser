@@ -512,6 +512,12 @@ func TestAnnounceRoles(t *testing.T) {
 		{&FocusedElement{Role: ptr("spinbutton"), Name: ptr("Count"), Value: ptr("5")}, []string{"Count", "5", "stepper"}},
 		{&FocusedElement{Role: ptr("button"), ChromeRole: "ColorWell", Name: ptr("Ink")}, []string{"Ink", "color well"}},
 		{&FocusedElement{ChromeRole: "DescriptionList", Name: ptr("")}, []string{"definition list"}},
+		// Focus entering a <dl> says its count of terms and definitions
+		// after "definition list" (TetraLogical: "with X items"); none
+		// when it isn't known.
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Red"), Context: []ContextItem{{Role: "definition", VoiceOverDescriptionList: &ContextItem{ChromeRole: "DescriptionList", ListItems: 4}}}}, []string{"definition list", "4 items", "definition", "link", "Red"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Red"), Context: []ContextItem{{Role: "definition", VoiceOverDescriptionList: &ContextItem{ChromeRole: "DescriptionList", ListItems: 1}}}}, []string{"definition list", "1 item", "definition", "link", "Red"}},
+		{&FocusedElement{Role: ptr("link"), Name: ptr("Red"), Context: []ContextItem{{Role: "definition", VoiceOverDescriptionList: &ContextItem{ChromeRole: "DescriptionList"}}}}, []string{"definition list", "definition", "link", "Red"}},
 		{&FocusedElement{Role: ptr("tooltip"), Name: ptr("Tip")}, []string{"Tip", "tooltip"}},
 		{&FocusedElement{Role: ptr("treegrid"), Name: ptr("Files")}, []string{"Files", "tree grid"}},
 		{&FocusedElement{Role: ptr("tree"), Name: ptr("Files")}, []string{"Files", "outline"}},
@@ -669,6 +675,55 @@ func TestAnnounceContextDiff(t *testing.T) {
 	nav.Context[1].ListItems = 3
 	if got := AnnounceNVDA(nil, nil, nav, prev); !reflect.DeepEqual(got, nvdaBefore) {
 		t.Errorf("NVDA into nav = %q, want %q (no count)", got, nvdaBefore)
+	}
+	// Into a <dl> (Chromium's DescriptionList, no ARIA role, so the
+	// session hangs it on the item inside it): "definition list" and its
+	// count of terms and definitions before the <dd>; moving within it
+	// says neither again, moving from a term to a definition only the
+	// definition. A named one says its name first, as a list.
+	dlItem := &ContextItem{ChromeRole: "DescriptionList", ListItems: 4}
+	def := &FocusedElement{Role: ptr("link"), Name: ptr("Red"), NodeID: 30,
+		Context: []ContextItem{{Role: "main"}, {Role: "definition", VoiceOverDescriptionList: dlItem}}}
+	if got, want := Announce(def, prev, ""), []string{"definition list", "4 items", "definition", "link", "Red", "main"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into definition list = %q, want %q", got, want)
+	}
+	def2 := &FocusedElement{Role: ptr("link"), Name: ptr("Green"), NodeID: 31, Context: def.Context}
+	if got, want := Announce(def2, def, ""), []string{"link", "Green"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("within definition list = %q, want %q", got, want)
+	}
+	inTerm := &FocusedElement{Role: ptr("link"), Name: ptr("Apple"), NodeID: 32,
+		Context: []ContextItem{{Role: "main"}, {Role: "term", VoiceOverDescriptionList: dlItem}}}
+	if got, want := Announce(def, inTerm, ""), []string{"definition", "link", "Red"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("term to definition = %q, want %q", got, want)
+	}
+	named := &FocusedElement{Role: ptr("link"), Name: ptr("Red"), NodeID: 30,
+		Context: []ContextItem{{Role: "definition", VoiceOverDescriptionList: &ContextItem{ChromeRole: "DescriptionList", Name: "Fruit", ListItems: 2}}}}
+	if got, want := Announce(named, prev, ""), []string{"Fruit", "definition list", "2 items", "definition", "link", "Red"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("into named definition list = %q, want %q", got, want)
+	}
+	// A focusable <dt> right inside the <dl>: the <dl> is its own
+	// (FocusedElement.VoiceOverDescriptionList), said before it; another
+	// term of the same <dl> says it no more.
+	dt := &FocusedElement{Role: ptr("term"), Name: ptr("Apple"), NodeID: 33, PosInSet: ptr(1), SetSize: ptr(2),
+		VoiceOverDescriptionList: &ContextItem{ChromeRole: "DescriptionList", ListItems: 4}}
+	if got, want := Announce(dt, prev, ""), []string{"definition list", "4 items", "Apple", "term", "1 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("focused term = %q, want %q", got, want)
+	}
+	dt2 := &FocusedElement{Role: ptr("term"), Name: ptr("Pear"), NodeID: 34, PosInSet: ptr(2), SetSize: ptr(2), VoiceOverDescriptionList: dt.VoiceOverDescriptionList}
+	if got, want := Announce(dt2, dt, ""), []string{"Pear", "term", "2 of 2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("next focused term = %q, want %q", got, want)
+	}
+	// NVDA's speech doesn't use the <dl> VoiceOver enters, nor its count.
+	for _, fe := range []*FocusedElement{def, dt} {
+		bare := *fe
+		bare.VoiceOverDescriptionList = nil
+		bare.Context = slices.Clone(fe.Context)
+		for i := range bare.Context {
+			bare.Context[i].VoiceOverDescriptionList = nil
+		}
+		if got, want := AnnounceNVDA(nil, nil, fe, prev), AnnounceNVDA(nil, nil, &bare, prev); !reflect.DeepEqual(got, want) {
+			t.Errorf("NVDA into definition list = %q, want %q (no <dl>)", got, want)
+		}
 	}
 
 	// Into a menu, VoiceOver with Chrome says the item first with its "N of

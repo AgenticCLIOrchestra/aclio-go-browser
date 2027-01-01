@@ -165,6 +165,28 @@ func TestAXContext(t *testing.T) {
 	if got := axContext(loop, "a"); got != nil {
 		t.Errorf("loop context = %+v", got)
 	}
+
+	// A <dl> isn't an item: VoiceOver's <dl> hangs on the item inside it
+	// (through a <div>), or is the node's own when nothing is between.
+	const dlRaw = `[
+		{"nodeId":"1","role":{"type":"internalRole","value":"RootWebArea"}},
+		{"nodeId":"2","parentId":"1","backendDOMNodeId":20,"role":{"type":"internalRole","value":"DescriptionList"},"name":{"value":"Fruit"}},
+		{"nodeId":"3","parentId":"2","role":{"type":"role","value":"generic"}},
+		{"nodeId":"4","parentId":"3","backendDOMNodeId":40,"role":{"type":"role","value":"definition"}},
+		{"nodeId":"5","parentId":"4","role":{"type":"role","value":"link"}},
+		{"nodeId":"6","parentId":"2","role":{"type":"role","value":"term"}}]`
+	var dlNodes []cdpAXNode
+	if err := json.Unmarshal([]byte(dlRaw), &dlNodes); err != nil {
+		t.Fatal(err)
+	}
+	dl := &preset.ContextItem{ChromeRole: "DescriptionList", Name: "Fruit", NodeID: 20}
+	ctx, ids, _, own := axContextNodes(dlNodes, "5")
+	if want := []preset.ContextItem{{Role: "definition", VoiceOverDescriptionList: dl}}; !reflect.DeepEqual(ctx, want) || !reflect.DeepEqual(ids, []int{40}) || own != nil {
+		t.Errorf("context in a <dd> = %+v %v, own %+v; want %+v [40], none", ctx, ids, own, want)
+	}
+	if ctx, _, _, own := axContextNodes(dlNodes, "6"); ctx != nil || !reflect.DeepEqual(own, dl) {
+		t.Errorf("context of a <dt> = %+v, own %+v; want none, %+v", ctx, own, dl)
+	}
 }
 
 // The description is kept when Chromium has one and left nil when it has

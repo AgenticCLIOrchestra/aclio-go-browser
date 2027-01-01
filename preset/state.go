@@ -226,6 +226,11 @@ type FocusedElement struct {
 	// Not part of the JSON.
 	NVDASelectedCells int `json:"-"`
 	NodeID            int `json:"-"` // Chromium's DOM node id, to tell whether focus moved
+	// VoiceOverDescriptionList is as ContextItem's, for a <dl> right around
+	// it with nothing in Context between (a focusable <dt> or <dd>):
+	// VoiceOver's focus speech takes it as the innermost container. NVDA's
+	// speech doesn't use it. Not part of the JSON.
+	VoiceOverDescriptionList *ContextItem `json:"-"`
 	// NVDADialogText is, for an alert, alert dialog or native <dialog> with
 	// no description of its own, its message text, which NVDA's Dialog
 	// overlay gives it as its description (Dialog._get_description,
@@ -666,6 +671,8 @@ type ContextItem struct {
 	// the VoiceOver cursor counts for a list group, its nested lists'
 	// apart): VoiceOver says it after "list" as focus enters it ("list", "3
 	// items"). 0 when it isn't known (or the list has none): "list" alone.
+	// For a <dl> (VoiceOverDescriptionList), its count of terms and
+	// definitions, said the same way ("definition list", "4 items").
 	// For the list box of a popup Chrome draws (FocusedElement.NVDAPopup),
 	// its count of rows, said the same way ("list box", "3 items").
 	// Not part of the JSON.
@@ -683,6 +690,15 @@ type ContextItem struct {
 	// name ("menu", "Options", "5 items"). 0 for none: no count. Not part
 	// of the JSON.
 	MenuItems int `json:"-"`
+	// VoiceOverDescriptionList is the <dl> (Chromium's DescriptionList, a
+	// ChromeRole with no Role; its NodeID, Name and ListItems, its count of
+	// terms and definitions) right around it, when it is the nearest focus
+	// ancestor inside one: a <dl> has no ARIA role, so it isn't in the
+	// context itself. VoiceOver's focus speech takes it as a container
+	// just outside this one, saying "definition list" and its count as
+	// focus enters it (voWithDescriptionLists). NVDA's speech doesn't use
+	// it. Not part of the JSON.
+	VoiceOverDescriptionList *ContextItem `json:"-"`
 	// ChromeRole is Chromium's internal role when Role stands in for one,
 	// as FocusedElement's: set on the date, time or media element an
 	// NVDAFocus is inside, which NVDA enters as a date editor or grouping.

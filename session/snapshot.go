@@ -432,6 +432,8 @@ func addAX(s playwright.CDPSession, id string, fe *preset.FocusedElement, d, adD
 	axExtras(s, ax, &fe.AXState)
 	tableSizes(s, fe.Context, ax.ContextIDs)
 	listSizes(s, fe.Context, ax.ContextIDs)
+	fe.VoiceOverDescriptionList = ax.DescriptionList
+	descriptionListSize(s, fe.VoiceOverDescriptionList)
 	dialogSizes(s, fe.Context, ax.ContextIDs)
 	if len(ax.ContextIDs) == len(fe.Context) {
 		for i := range fe.Context {
@@ -1254,6 +1256,9 @@ type axInfo struct {
 	// ContextDetails are each Context item's aria-details targets'
 	// backendDOMNodeIds.
 	ContextDetails [][]int
+	// DescriptionList is the <dl> right around it with no Context item
+	// between (axContextNodes): FocusedElement.VoiceOverDescriptionList.
+	DescriptionList *preset.ContextItem
 	// ChromeRole is Chromium's internal role when Role stands in for one
 	// (see internalRoleARIA).
 	ChromeRole string
@@ -1538,23 +1543,36 @@ func axState(n cdpAXNode) preset.AXState {
 // not ignored, not a generic wrapper or role "none", and not one of
 // Chromium's internal roles (which include the document root).
 func axContext(nodes []cdpAXNode, id string) []preset.ContextItem {
-	ctx, _, _ := axContextNodes(nodes, id)
+	ctx, _, _, _ := axContextNodes(nodes, id)
 	return ctx
 }
 
 // axContextNodes is axContext with each item's backendDOMNodeId, and the
-// backendDOMNodeIds of each one's aria-details targets.
-func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int, [][]int) {
+// backendDOMNodeIds of each one's aria-details targets. A <dl> (Chromium's
+// internal DescriptionList) isn't an item: it is given to the nearest item
+// inside it as its ContextItem.VoiceOverDescriptionList, or returned as own
+// when there is none (the <dl> right around the node).
+func axContextNodes(nodes []cdpAXNode, id string) (ctx []preset.ContextItem, ids []int, details [][]int, own *preset.ContextItem) {
 	byID := make(map[string]cdpAXNode, len(nodes))
 	for _, n := range nodes {
 		byID[n.NodeID] = n
 	}
-	var ctx []preset.ContextItem
-	var ids []int
-	var details [][]int
 	seen := map[string]bool{id: true}
 	for n, ok := byID[byID[id].ParentID]; ok && !seen[n.NodeID]; n, ok = byID[n.ParentID] {
 		seen[n.NodeID] = true
+		if !n.Ignored && n.Role != nil && n.Role.Type == "internalRole" && n.Role.Value == "DescriptionList" {
+			dl := &preset.ContextItem{ChromeRole: "DescriptionList", NodeID: n.BackendNodeID}
+			if n.Name != nil {
+				dl.Name = n.Name.Value
+			}
+			switch {
+			case len(ctx) == 0 && own == nil:
+				own = dl
+			case len(ctx) > 0 && ctx[len(ctx)-1].VoiceOverDescriptionList == nil:
+				ctx[len(ctx)-1].VoiceOverDescriptionList = dl
+			}
+			continue
+		}
 		if n.Ignored || n.Role == nil || n.Role.Type != "role" || n.Role.Value == "generic" || n.Role.Value == "none" {
 			continue
 		}
@@ -1577,7 +1595,7 @@ func axContextNodes(nodes []cdpAXNode, id string) ([]preset.ContextItem, []int, 
 	slices.Reverse(ctx)
 	slices.Reverse(ids)
 	slices.Reverse(details)
-	return ctx, ids, details
+	return ctx, ids, details, own
 }
 
 // isNativeImageMap reports whether an element with this node name and
@@ -1681,7 +1699,7 @@ func axNode(s playwright.CDPSession, id string, withContext bool) (axInfo, error
 	}, &rel); err != nil {
 		return axInfo{}, err
 	}
-	ax.Context, ax.ContextIDs, ax.ContextDetails = axContextNodes(rel.Nodes, tree.Nodes[0].NodeID)
+	ax.Context, ax.ContextIDs, ax.ContextDetails, ax.DescriptionList = axContextNodes(rel.Nodes, tree.Nodes[0].NodeID)
 	// A focused <img> with a <map>, which has its area links as children:
 	// Chromium's IA2_ROLE_IMAGE_MAP (IsImageWithMap).
 	if ax.Role != nil && (*ax.Role == "image" || *ax.Role == "img") {

@@ -539,6 +539,22 @@ func TestVoTreeItems(t *testing.T) {
 	if got := voListItemCount(tr, list); got != 2 {
 		t.Errorf("list item count %d, want 2", got)
 	}
+	// A <dl> counts its terms and definitions, those in a <div> too, not
+	// a nested list's items.
+	dl := voTreeOf([]cdpAXNode{
+		voAXNode("1", "DescriptionList", true, "", "2", "3", "4"),
+		voAXNode("2", "term", false, "Apple"),
+		voAXNode("3", "definition", false, "Red"),
+		voAXNode("4", "generic", false, "", "5", "6"),
+		voAXNode("5", "term", false, "Pear"),
+		voAXNode("6", "definition", false, "", "7"),
+		voAXNode("7", "DescriptionList", true, "", "8", "9"),
+		voAXNode("8", "term", false, "Kind"),
+		voAXNode("9", "definition", false, "Green"),
+	})
+	if got := voListItemCount(dl, 0); got != 4 {
+		t.Errorf("description list item count %d, want 4", got)
+	}
 	if got := voItemCount(2); got != "2 items" {
 		t.Errorf("count %q", got)
 	}
