@@ -475,6 +475,58 @@ func TestInputHelp(t *testing.T) {
 	}
 }
 
+// Input help catches keys alone (inputCore's isInputHelpActive): a focus
+// change the page makes is handled in the mode under it, spoken as it would
+// be without input help, both readers' speech the same, and input help
+// stays on over the mode that leaves (a field switches browse mode to focus
+// mode, so NVDA+1 then leaves NVDA in focus mode).
+func TestInputHelpFocus(t *testing.T) {
+	button := &preset.FocusedElement{Role: ptr("button"), Name: ptr("Save"), NodeID: 7}
+	field := &preset.FocusedElement{Role: ptr("textbox"), Name: ptr("Email"), NodeID: 9}
+	for _, c := range []struct {
+		name         string
+		from         action.NVDAMode
+		fe           *preset.FocusedElement
+		under, after action.NVDAMode
+	}{
+		{"browse, field", action.NVDAModeBrowse, field, action.NVDAModeFocus, action.NVDAModeFocus},
+		{"browse, button", action.NVDAModeBrowse, button, action.NVDAModeBrowse, action.NVDAModeBrowse},
+		{"focus, button", action.NVDAModeFocus, button, action.NVDAModeFocus, action.NVDAModeFocus},
+	} {
+		plain := &Browser{}
+		plain.announcer = &announcer{nvda: nvdaOf(plain)}
+		if err := setNVDAMode(plain, c.from); err != nil {
+			t.Fatal(err)
+		}
+		plain.announcer.said = nil
+		announceFocus(plain.announcer, c.fe)
+		want := plain.announcer.said
+		if c.from == action.NVDAModeBrowse && c.fe == field && !strings.Contains(strings.Join(preset.NVDASaid(want), " "), "(sound: focus mode)") {
+			t.Fatalf("%s: without input help, NVDA said %q, want the focus mode sound", c.name, preset.NVDASaid(want))
+		}
+
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b)}
+		if err := setNVDAMode(b, c.from); err != nil {
+			t.Fatal(err)
+		}
+		if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != action.NVDAModeInputHelp {
+			t.Fatalf("%s: NVDA+1: handled %v, mode %q", c.name, handled, NVDAMode(b))
+		}
+		b.announcer.said = nil
+		announceFocus(b.announcer, c.fe)
+		if got := b.announcer.said; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: in input help, said %+v\nwant %+v", c.name, got, want)
+		}
+		if NVDAMode(b) != action.NVDAModeInputHelp || b.nvda.before != c.under {
+			t.Errorf("%s: mode %q over %q, want input help over %q", c.name, NVDAMode(b), b.nvda.before, c.under)
+		}
+		if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != c.after {
+			t.Errorf("%s: NVDA+1 again: handled %v, mode %q, want %q", c.name, handled, NVDAMode(b), c.after)
+		}
+	}
+}
+
 func TestQuickNavWording(t *testing.T) {
 	for _, c := range []struct {
 		key     string

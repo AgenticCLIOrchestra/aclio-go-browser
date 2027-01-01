@@ -682,6 +682,41 @@ func TestE2EInputHelp(t *testing.T) {
 	if NVDAMode(b) != action.NVDAModeBrowse || keys() != "" {
 		t.Errorf("Sticky Keys input help off: mode %q, keys reached the page: %q", NVDAMode(b), keys())
 	}
+	SetNVDASettings(b, settingsWith(func(s *preset.NVDASettings) { s.StickyKeys = false }))
+
+	// Input help catches keys alone (inputCore's isInputHelpActive): a
+	// timer focusing a field is spoken in browse mode's words, then browse
+	// mode switches to focus mode, as without input help, which stays on;
+	// NVDA+1 then leaves NVDA in focus mode.
+	wait := action.Action{Type: action.TypeWait, Data: action.Wait{Milliseconds: 300}}
+	browseStep(t, b, press("Control+Home"), press("NVDA+1"))
+	nvda, vo, _ = browseStep(t, b, js(`setTimeout(() => document.getElementById('q').focus(), 50)`), wait)
+	if want := []string{"main landmark", "Query", "edit", "blank", "(sound: focus mode)"}; !reflect.DeepEqual(nvda, want) || len(vo) == 0 {
+		t.Errorf("timer focus in input help: NVDA %q, want %q; VoiceOver %q", nvda, want, vo)
+	}
+	if NVDAMode(b) != action.NVDAModeInputHelp {
+		t.Errorf("timer focus in input help: mode %q, want input help still", NVDAMode(b))
+	}
+	if nvda, _, results := browseStep(t, b, press("h")); len(nvda) == 0 || nvda[0] != "h" || len(results) != 1 || !strings.Contains(results[0], "described this key") {
+		t.Errorf("h after the timer focus: NVDA %q, results %q, want it described", nvda, results)
+	}
+	if browseStep(t, b, press("NVDA+1")); NVDAMode(b) != action.NVDAModeFocus {
+		t.Errorf("NVDA+1 after the timer focus: mode %q, want focus", NVDAMode(b))
+	}
+
+	// A page navigating by itself while input help is on is read as a page
+	// load: its sound, title and say all, input help staying on.
+	browseStep(t, b, js(`document.activeElement.blur()`), nvdaMode(action.NVDAModeBrowse), press("NVDA+1"))
+	nvda, _, _ = browseStep(t, b, js(`setTimeout(() => { location.href = '/spaces' }, 50)`), wait)
+	if want := []string{"Spaces", "Hello big world", "Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau", "upsilon phi chi psi omega.", "End."}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("page navigating in input help: NVDA %q, want %q", nvda, want)
+	}
+	if NVDAMode(b) != action.NVDAModeInputHelp || b.nvda.before != action.NVDAModeBrowse {
+		t.Errorf("page navigating in input help: mode %q over %q, want input help over browse", NVDAMode(b), b.nvda.before)
+	}
+	if browseStep(t, b, press("NVDA+1")); NVDAMode(b) != action.NVDAModeBrowse {
+		t.Errorf("NVDA+1 after the load: mode %q, want browse", NVDAMode(b))
+	}
 }
 
 // Review mode reads with NVDA's review cursor and its numpad keys, without

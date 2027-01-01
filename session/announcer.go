@@ -2696,6 +2696,9 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 				back = false
 			}
 			docFirstFocus(a, st) // a tab NVDA hasn't been in yet
+		case action.NVDAModeInputHelp:
+			// Input help catches keys alone: in the mode under it.
+			inInputHelpMode(st, func() { docFirstFocus(a, st) })
 		}
 	}
 	if a.nvda != nil {

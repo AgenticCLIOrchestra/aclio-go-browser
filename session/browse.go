@@ -1099,6 +1099,14 @@ func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(
 		a.last = fe
 		return
 	}
+	// Input help catches keys alone: a focus change the page makes is
+	// handled in the mode under it (browse mode's wording and its switch to
+	// focus mode for a field), and input help stays on over the mode that
+	// leaves.
+	if inInputHelpMode(st, func() { announceFocusWith(a, fe, say, sayVO) }) {
+		a.last = fe
+		return
+	}
 	// NVDA's focus going into, through or out of a popup Chrome draws for
 	// the element the page's focus stays on (formpopup.go), with a change
 	// VoiceOver hears (a value the popup put in): a focus change, the mode
