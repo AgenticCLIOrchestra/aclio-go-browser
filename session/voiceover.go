@@ -304,10 +304,10 @@ type voCursor struct {
 	// are the item's (see voLocate).
 	item    string
 	backend int
-	// endOf is the accessibility node id of the landmark whose end the
-	// cursor is on ("end of <name> <role>", VO-Right's stop after its last
-	// item with Grouping behavior Standard; vonav.go), item being that
-	// landmark; any other move of item (voSetItem) clears it.
+	// endOf is the accessibility node id of the landmark or list whose end
+	// the cursor is on ("end of <name> <role>", "end of list": VO-Right's
+	// stop after its last item with Grouping behavior Standard; vonav.go),
+	// item being that group; any other move of item (voSetItem) clears it.
 	endOf string
 	// context is the containers of the item under it, outermost first, the
 	// item itself last when it is one (its role and name only): set as the
@@ -4671,7 +4671,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	// The page in reading order, every group's items after it: VO-Right
 	// comes to a group, then goes on into its items (VoiceOver interacts
 	// with a web page's groups automatically), and on after its last (a
-	// landmark's end a stop of its own first: voWalkStops). With Grouping
+	// landmark's or a list's end a stop of its own first: voWalkStops). With Grouping
 	// behavior other than Standard, the groups the cursor doesn't stop on
 	// are left out (vonav.go).
 	all := voDropFlatGroups(t, voFlat(t, t.root, nil))
@@ -4718,6 +4718,9 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 		if !t.flatGroups && voLandmarkNode(t, n) {
 			return "The VoiceOver cursor is on a landmark, which VoiceOver reads through without interacting: VO+ArrowRight goes on into its items, then stops on its end (\"end of …\") after the last; VO+Shift+ArrowRight steps over it. "
 		}
+		if !t.flatGroups && voListEndNode(t, n) {
+			return "The VoiceOver cursor is on a list, which VoiceOver reads through without interacting: VO+ArrowRight goes on into its items, then stops on its end (\"end of list\") after the last; VO+Shift+ArrowRight steps over it. "
+		}
 		return "The VoiceOver cursor is on a group: VO+ArrowRight goes on into its items, VO+Shift+ArrowRight steps over it. "
 	}
 	if plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft") && item >= 0 && len(stack) > 0 && voMathInteracting(t, stack[len(stack)-1]) {
@@ -4739,7 +4742,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 	switch {
 	case cmdOnly && voEquals(k):
 		return msg(voGroupTablesKey(a, cur, t, item, stack))
-	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft") && item >= 0 && voGroupingListIn(t, stack) >= 0 && !voOnLandmarkEnd(cur) &&
+	case plainMods && (k.base == "ArrowRight" || k.base == "ArrowLeft") && item >= 0 && voGroupingListIn(t, stack) >= 0 && !voOnGroupEnd(cur) &&
 		voInGroupingList(t, voGroupingListIn(t, stack), item, stack, tableGrouped) >= 0:
 		// Interacting with a list that is one stop navigating by grouping
 		// items (voGroupingList): VO-Right / VO-Left keep to its items, and
@@ -4796,12 +4799,12 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			}
 		}
 		// The stops: all, with Grouping behavior Standard each landmark's
-		// end after its last item (vonav.go).
+		// and each list's end after its last item (vonav.go).
 		stops := voWalkStops(t, all)
 		if at >= 0 {
 			at = slices.Index(stops, voWalkStop{n: all[at]})
 		}
-		if voOnLandmarkEnd(cur) {
+		if voOnGroupEnd(cur) {
 			if end := slices.Index(stops, voWalkStop{n: item, end: true}); end >= 0 {
 				at = end
 			}
@@ -4827,8 +4830,11 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item of the web page: it wrapped around (cursor wrapping is on). ", edge)
 		}
 		if s := stops[next]; s.end {
-			if err := voSayLandmarkEnd(a, cur, t, s.n); err != nil {
+			if err := voSayGroupEnd(a, cur, t, s.n); err != nil {
 				return nil, err
+			}
+			if !voLandmarkNode(t, s.n) {
+				return msg(wrapped + "The VoiceOver cursor is on the end of a list, a stop of its own after the list's last item: VO+ArrowRight goes on past it, VO+ArrowLeft back into the list. " + voHandled)
 			}
 			return msg(wrapped + "The VoiceOver cursor is on the end of a landmark, a stop of its own after the landmark's last item: VO+ArrowRight goes on past it, VO+ArrowLeft back into the landmark. " + voHandled)
 		}
@@ -6357,12 +6363,19 @@ var voWords = map[string]string{
 	// words. Apple prints none of them: low confidence; "out of" is what
 	// VO-Shift-Up says. Standard's stop after a landmark's last item has
 	// its name and role words, "end of Primary navigation", as VoiceOver
-	// (macOS 27.2.1) said it with Chrome.
+	// (macOS 27.2.1) said it with Chrome. Its stop after a list's last item
+	// in DOM order (vonav.go's voListEndNode), listStopEnd, has the list's
+	// role word and never its name: "end of list", "end of definition
+	// list" for a <dl>. a11ysupport.io recorded VoiceOver with Safari
+	// saying "end of list" and "end of description list"; not recorded
+	// with Chrome (medium-high confidence for "end of list", low for
+	// "definition list", Chrome's role description).
 	"groupBookendStart":       "%s",
 	"groupBookendEnd":         "end of %s",
 	"groupAnnounceEnter":      "%s",
 	"groupAnnounceLeave":      "out of %s",
 	"landmarkEnd":             "end of %s",
+	"listStopEnd":             "end of %s",
 	string(voPressAction):     "Press",
 	string(voDecrementAction): "Decrement",
 	string(voIncrementAction): "Increment",

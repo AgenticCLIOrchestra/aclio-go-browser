@@ -467,3 +467,110 @@ func TestE2EVoiceOverLandmarkEnds(t *testing.T) {
 		t.Errorf("ignore groups, past the unlabelled navigation's content: VoiceOver %q, want the region's", vo)
 	}
 }
+
+// With Grouping behavior Standard in DOM order, VO-Right stops on "end of
+// list" after a list's last item (no name), "end of definition list" after a
+// <dl>'s, the inner list's end first for a nested list, and a list's end
+// before the navigation's it ends with. VO-Left comes back onto the same
+// stops; VO-Shift-Right steps over a list without stopping on its end. A
+// one-item list has no end. NVDA hears nothing on an end stop.
+func TestE2EVoiceOverListEnds(t *testing.T) {
+	e2e(t)
+	srv := pageServer(t, `<!doctype html><title>Lists</title>
+<ul aria-label="Repos"><li><a href="#a">Alpha</a></li><li><a href="#b">Beta</a></li></ul>
+<p>After list</p>
+<ul><li>Outer</li><li>Last<ul><li>Inner one</li><li>Inner two</li></ul></li></ul>
+<nav><ul><li><a href="#h">Home</a></li><li><a href="#o">About</a></li></ul></nav>
+<dl><dt>Term</dt><dd>Definition</dd><dt>Term two</dt><dd>Definition two</dd></dl>
+<ul><li>Only</li></ul>
+<p>End</p>`)
+	b := openAnnouncing(t, srv, "/")
+	SetVoiceOverHints(b, false)
+	steps := func(key string, want [][]string) {
+		t.Helper()
+		for i, w := range want {
+			nvda, vo, results := browseStep(t, b, press(key))
+			// An end stop moves no focus: NVDA hears nothing (a link the
+			// cursor lands on is focused, and NVDA says it).
+			if len(nvda) != 0 && len(w) == 1 && strings.HasPrefix(w[0], "end of") {
+				t.Fatalf("%s %d: NVDA %q, want nothing (%q)", key, i+1, nvda, results)
+			}
+			if w == nil {
+				continue // an item whose words other tests cover
+			}
+			if !reflect.DeepEqual(vo, w) {
+				t.Fatalf("%s %d: VoiceOver %q, want %q (%q)", key, i+1, vo, w, results)
+			}
+		}
+	}
+	onEnd := func(where string) {
+		t.Helper()
+		nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+		if !reflect.DeepEqual(vo, []string{"end of list"}) || len(nvda) != 0 {
+			t.Fatalf("VO+ArrowRight %s: VoiceOver %q (NVDA %q), want \"end of list\"", where, vo, nvda)
+		}
+	}
+	// The list: its stop, its two links, its end (no name), then the
+	// paragraph.
+	steps("VO+ArrowRight", [][]string{
+		{"Repos", "list", "2 items"},
+		{"Repos", "list", "2 items", "Alpha", "link"},
+		{"Beta", "link"},
+	})
+	onEnd("after Beta")
+	steps("VO+ArrowRight", [][]string{{"After list"}})
+	// Back: the end first, then Beta.
+	steps("VO+ArrowLeft", [][]string{{"end of list"}})
+	_, vo, _ := browseStep(t, b, press("VO+ArrowLeft"))
+	if len(vo) == 0 || !strings.Contains(strings.Join(vo, " "), "Beta") {
+		t.Fatalf("VO+ArrowLeft from the list's end: VoiceOver %q, want Beta", vo)
+	}
+	// On the end stop: no hint, no help tag.
+	steps("VO+ArrowRight", [][]string{{"end of list"}})
+	SetVoiceOverHints(b, true)
+	for _, k := range []string{"VO+Shift+N", "VO+Shift+H"} {
+		if _, vo, results := browseStep(t, b, press(k)); len(vo) != 0 {
+			t.Errorf("%s on the end of a list: VoiceOver %q, want nothing (%q)", k, vo, results)
+		}
+	}
+	SetVoiceOverHints(b, false)
+	steps("VO+ArrowRight", [][]string{{"After list"}})
+	// until walks VO-Right onto the item whose words have text, failing on
+	// an "end of list" before it or after 20 steps.
+	until := func(text string) {
+		t.Helper()
+		for range 20 {
+			_, vo, _ := browseStep(t, b, press("VO+ArrowRight"))
+			if strings.Contains(strings.Join(vo, " "), text) {
+				return
+			}
+			if slices.Contains(vo, "end of list") {
+				t.Fatalf("VO+ArrowRight to %q: an end of list before it (%q)", text, vo)
+			}
+		}
+		t.Fatalf("VO+ArrowRight never reached %q", text)
+	}
+	// The nested list: its end, then the outer one's, innermost first.
+	until("Inner two")
+	onEnd("after Inner two")
+	onEnd("after the nested list's end")
+	// The navigation's list: its end, then the navigation's.
+	until("About")
+	onEnd("after About")
+	steps("VO+ArrowRight", [][]string{{"end of navigation"}})
+	// The <dl>: "end of definition list".
+	until("Definition two")
+	steps("VO+ArrowRight", [][]string{{"end of definition list"}})
+	// The one-item list: no end, straight on to the paragraph.
+	until("Only")
+	steps("VO+ArrowRight", [][]string{{"End"}})
+	if _, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); !strings.Contains(strings.Join(vo, " "), "Only") {
+		t.Errorf("VO+ArrowLeft back onto the one-item list: VoiceOver %q, want its item", vo)
+	}
+	// VO-Shift-Right steps over a list and its end.
+	browseStep(t, b, press("VO+Shift+Home"))
+	_, vo, results := browseStep(t, b, press("VO+Shift+ArrowRight"))
+	if !reflect.DeepEqual(vo, []string{"After list"}) {
+		t.Errorf("VO+Shift+ArrowRight from the first list: VoiceOver %q, want the paragraph (%q)", vo, results)
+	}
+}

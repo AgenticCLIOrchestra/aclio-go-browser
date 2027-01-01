@@ -527,6 +527,10 @@ func TestE2EVoiceOverCursorHints(t *testing.T) {
 		{"VO+ArrowRight", []string{"bullet", "Apples", "1 of 2"}},
 		{"VO+Shift+N", []string{}},
 		{"VO+ArrowRight", []string{"bullet", "Pears", "2 of 2"}},
+		// The list's end: no hint, no help tag.
+		{"VO+ArrowRight", []string{"end of list"}},
+		{"VO+Shift+N", []string{}},
+		{"VO+Shift+H", []string{}},
 		{"VO+ArrowRight", []string{"Small", "unselected", "radio button", "1 of 1", onPage("radio button, 1 of 1"), radioHint}},
 		{"VO+Shift+N", []string{onPage("radio button, 1 of 1"), radioHint}},
 	} {

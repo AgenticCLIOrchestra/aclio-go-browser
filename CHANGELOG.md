@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.463.0] - 2027-01-01
+
+### Added
+- VoiceOver, with Navigate webpages by DOM order and Grouping behavior Standard (the defaults): VO+ArrowRight now stops on "end of list" after a list's last item, a stop of its own before the next item. Before, it went straight on to the next item outside the list and said nothing about leaving it. Apple's User Guide says VoiceOver "indicates the number of items in the list and when it has reached the end of the list" (https://support.apple.com/guide/voiceover/by-dom-or-group-mode-vo2711/mac). a11ysupport.io recorded VoiceOver with Safari saying "end of list" with VO+Right (https://a11ysupport.io/tests/tech__html__ul), and "end of description list" for a `<dl>`, both ways (https://a11ysupport.io/tests/tech__html__dl-groups-wrapped/html__dl_element/convey_boundaries/vo_macos/safari).
+  - It applies to a `<ul>`, an `<ol>` or a `role="list"` ("end of list") and to a `<dl>`, Chromium's `DescriptionList` ("end of definition list", the word the simulation already uses for it). The list's name is never said.
+  - Lists end innermost first: a nested list's end comes before its outer list's, and a `<ul>` ending a `<nav>` gives "end of list", then "end of navigation".
+  - It works like a landmark's end stop. VO+ArrowLeft from the item after the list stops on it first. Focus stays where it is. VO+Shift+N and VO+Shift+H say nothing there. Mouse pointer "Follows" moves the pointer to the list. VO+Shift+ArrowRight / ArrowLeft step over it with the list, and VO+A doesn't speak it.
+  - Confidence, as it isn't recorded with Chrome: medium that Chrome gets the stop (VoiceOver builds the landmark end stop itself from the accessibility tree, as measured with Chrome in #467), medium-high for the words "end of list", low for "definition list" (Chrome's role description; Safari says "description list").
+- Unchanged: a one-item list (no end stop; not measured); tables, list boxes, menus and trees; Bookend, Announce and Ignore groups; navigating by grouping items, which keeps its own "end of list" inside a list it interacts with; NVDA.
+- Code: the landmark end is now a group end (`voGroupEndNode`, `voListEndNode`, `voOnGroupEnd`, `voGroupEndWords`, `voSayGroupEnd`), with the new `voWords["listStopEnd"]`, "end of %s". README: the Navigation category's Grouping behavior paragraph describes it.
+- Tests: the new `TestVoWalkStopsLists` (lists, a nested list, a list ending a navigation, a `<dl>`, a one-item list, a table, grouping items, another Grouping behavior) and `TestE2EVoiceOverListEnds` (VO+Right, VO+Left, VO+Shift+Right, no hint, a nested list, a list in a `<nav>`, a `<dl>`, a one-item list). `TestE2EVoiceOverCursor`, `TestE2EVoiceOverListMarkers` and `TestE2EVoiceOverCursorHints` now expect the end stops.
+
 ## [0.462.4] - 2027-01-01
 
 ### Fixed
@@ -6635,6 +6647,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.463.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.4...v0.463.0
 [0.462.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.3...v0.462.4
 [0.462.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.2...v0.462.3
 [0.462.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.1...v0.462.2
