@@ -35,10 +35,23 @@ import (
 //     on its stop VoiceOver is "in" it, with no instruction to enter it
 //     (its hint, preset.FocusedElement's VoiceOverLandmark), and after its
 //     last item VO-Right / VO-Left stop on "end of <name> <role>", a stop of
-//     its own (voWalkStops, voSayLandmarkEnd). Measured with VoiceOver
+//     its own (voWalkStops, voSayGroupEnd). Measured with VoiceOver
 //     (macOS 27.2.1) and Chrome under default settings, VO-Right only (high
 //     confidence there; VO-Left, nested landmarks and <main>'s end not
-//     measured). Leaving any other group says nothing. Bookend, Announce and
+//     measured). A list (role list, or a <dl>: voListEndNode) of more
+//     than one item gets the same stop after its last item, "end of list"
+//     ("end of definition list" for a <dl>), without its name, innermost
+//     first when a list and a landmark end together: Apple (vo2711)
+//     "indicates ... when it has reached the end of the list", and
+//     a11ysupport.io's VoiceOver with Safari says "end of list" (and "end of
+//     description list") leaving one with VO-Right, the reverse with
+//     VO-Left. Not recorded with Chrome: medium confidence that Chrome gets
+//     the stop (VoiceOver builds the landmark's from the accessibility
+//     tree, measured with Chrome), medium-high for the words "end of list",
+//     low for "definition list" (Chrome's role description; Safari's is
+//     "description list"). A one-item list keeps no end stop (not
+//     measured); tables, list boxes, menus and trees have none. Leaving
+//     any other group says nothing. Bookend, Announce and
 //     Ignore groups step over no group (voFlatGroup): VO-Right / VO-Left go
 //     straight to its items, Bookend saying "<role>" as the cursor enters a
 //     group and "end of <role>" as it leaves it, Announce "<role>" and "out
@@ -230,7 +243,8 @@ func voFlatGroupsOf(t *voTree, n int) []int {
 }
 
 // voWalkStop is a place VO-Right / VO-Left stop at: item n, or with end set
-// the end of landmark n ("end of <name> <role>").
+// the end of group n, a landmark ("end of <name> <role>") or a list ("end of
+// list").
 type voWalkStop struct {
 	n   int
 	end bool
@@ -246,11 +260,32 @@ func voLandmarkNode(t *voTree, n int) bool {
 	return n >= 0 && voLandmark(preset.BrowseField{Role: t.nodes[n].role, Name: collapseSpace(t.nodes[n].name)})
 }
 
+// voListEndNode reports whether node n of t is a list VoiceOver marks the
+// end of with Grouping behavior Standard in DOM order: a list (<ul>, <ol>,
+// role list) or a <dl> (Chromium's DescriptionList) with more than one item
+// (voListItemCount; a one-item list is left as it was, not measured).
+// Navigating by grouping items (t.grouping) has its own "end of list",
+// inside a list it interacts with (voGroupingList), and none here.
+func voListEndNode(t *voTree, n int) bool {
+	if n < 0 || t.grouping {
+		return false
+	}
+	nd := t.nodes[n]
+	return (nd.role == "list" || nd.role == "DescriptionList") && !nd.ignored && voListItemCount(t, n) > 1
+}
+
+// voGroupEndNode reports whether node n of t is a group VO-Right / VO-Left
+// stop on the end of with Grouping behavior Standard: a landmark
+// (voLandmarkNode) or a list (voListEndNode).
+func voGroupEndNode(t *voTree, n int) bool {
+	return voLandmarkNode(t, n) || voListEndNode(t, n)
+}
+
 // voWalkStops are the stops VO-Right / VO-Left go through, all being the
 // items they walk in reading order: each item and, with Grouping behavior
-// Standard, after the last item inside a landmark (voLandmarkNode) that is
-// itself one of all, the end of that landmark, innermost first. With any
-// other setting it is each item alone.
+// Standard, after the last item inside a landmark or a list
+// (voGroupEndNode) that is itself one of all, the end of that group,
+// innermost first. With any other setting it is each item alone.
 func voWalkStops(t *voTree, all []int) []voWalkStop {
 	out := make([]voWalkStop, 0, len(all))
 	walked := map[int]bool{}
@@ -265,7 +300,7 @@ func voWalkStops(t *voTree, all []int) []voWalkStop {
 			continue
 		}
 		for p := t.nodes[n].parent; p >= 0; p = t.nodes[p].parent {
-			if walked[p] && voLandmarkNode(t, p) && (i+1 == len(all) || !voUnder(t, all[i+1], p)) {
+			if walked[p] && voGroupEndNode(t, p) && (i+1 == len(all) || !voUnder(t, all[i+1], p)) {
 				out = append(out, voWalkStop{n: p, end: true})
 			}
 		}
@@ -273,28 +308,37 @@ func voWalkStops(t *voTree, all []int) []voWalkStop {
 	return out
 }
 
-// voOnLandmarkEnd reports whether cur is on the end of a landmark (the
-// landmark its item, voWalkStops' end stop), not on the landmark itself.
-func voOnLandmarkEnd(cur *voCursor) bool {
+// voOnGroupEnd reports whether cur is on the end of a landmark or a list
+// (the group its item, voWalkStops' end stop), not on the group itself.
+func voOnGroupEnd(cur *voCursor) bool {
 	return cur.endOf != "" && cur.endOf == cur.item
 }
 
-// voLandmarkEndWords is what VoiceOver says on the end of landmark n of t:
-// "end of <name> <role>" ("end of Primary navigation"; "end of navigation"
-// unnamed).
-func voLandmarkEndWords(a *announcer, t *voTree, n int) string {
+// voGroupEndWords is what VoiceOver says on the end of group n of t: for a
+// landmark "end of <name> <role>" ("end of Primary navigation"; "end of
+// navigation" unnamed); for a list "end of list", for a <dl> "end of
+// definition list" (the role word the simulation gives a <dl>: preset's
+// voChromeRoleWords), never with the list's name.
+func voGroupEndWords(a *announcer, t *voTree, n int) string {
+	if !voLandmarkNode(t, n) {
+		word := "list"
+		if t.nodes[n].role == "DescriptionList" {
+			word = "definition list"
+		}
+		return fmt.Sprintf(voWords["listStopEnd"], word)
+	}
 	words := strings.TrimSpace(collapseSpace(t.nodes[n].name) + " " + voRoleWords(a, t, n))
 	return fmt.Sprintf(voWords["landmarkEnd"], words)
 }
 
-// voSayLandmarkEnd puts cur on the end of landmark n of t and says it, with
-// Mouse pointer Follows taking the pointer to the landmark. Focus stays
-// where it is, and the end has no hint or help tag (VO+Shift+N and
-// VO+Shift+H say nothing there, see voHintKey).
-func voSayLandmarkEnd(a *announcer, cur *voCursor, t *voTree, n int) error {
+// voSayGroupEnd puts cur on the end of group n of t (a landmark or a list)
+// and says it, with Mouse pointer Follows taking the pointer to the group.
+// Focus stays where it is, and the end has no hint or help tag (VO+Shift+N
+// and VO+Shift+H say nothing there, see voHintKey).
+func voSayGroupEnd(a *announcer, cur *voCursor, t *voTree, n int) error {
 	voSetItem(cur, t, n)
 	cur.endOf, cur.cell = t.nodes[n].id, nil
-	sayVOOwn(a, voLandmarkEndWords(a, t, n))
+	sayVOOwn(a, voGroupEndWords(a, t, n))
 	return voPointerFollow(a, t, n)
 }
 

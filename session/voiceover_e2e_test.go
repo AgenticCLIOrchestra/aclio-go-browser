@@ -1365,13 +1365,21 @@ func TestE2EVoiceOverCursor(t *testing.T) {
 	if got := activeText(t, b); got != "Top" {
 		t.Errorf("focus on %q, want the link", got)
 	}
-	// VO-Left goes back into the list at its last item, over the image.
-	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"bullet", "Pears", "2 of 2"}) {
-		t.Errorf("VO+ArrowLeft from the link: NVDA %q, VoiceOver %q, want \"Pears\", \"2 of 2\"", nvda, vo)
+	// VO-Left goes back onto the list's end, over the image, then into
+	// the list at its last item.
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"end of list"}) {
+		t.Errorf("VO+ArrowLeft from the link: NVDA %q, VoiceOver %q, want \"end of list\"", nvda, vo)
 	}
-	// Out of the list after its last item, over the image, onto the link.
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowLeft")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"bullet", "Pears", "2 of 2"}) {
+		t.Errorf("VO+ArrowLeft from the list's end: NVDA %q, VoiceOver %q, want \"Pears\", \"2 of 2\"", nvda, vo)
+	}
+	// Out of the list after its last item, onto its end, then over the
+	// image onto the link.
+	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"end of list"}) {
+		t.Errorf("VO+ArrowRight from the list's last item: NVDA %q, VoiceOver %q, want \"end of list\"", nvda, vo)
+	}
 	if nvda, vo, _ := browseStep(t, b, press("VO+ArrowRight")); len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"Top", "link", onPage("link"), linkHint}) {
-		t.Errorf("VO+ArrowRight from the list's last item: NVDA %q, VoiceOver %q, want \"Top\", \"link\", the hint", nvda, vo)
+		t.Errorf("VO+ArrowRight from the list's end: NVDA %q, VoiceOver %q, want \"Top\", \"link\", the hint", nvda, vo)
 	}
 	// The VoiceOver cursor follows keyboard focus: Tab moves focus to the
 	// button, VO-Space clicks it.
@@ -2142,10 +2150,12 @@ func TestE2EVoiceOverListMarkers(t *testing.T) {
 		{"VO+ArrowRight", []string{"bullet", "Apples", "1 of 2"}},
 		{"VO+P", []string{"bullet Apples"}},
 		{"VO+ArrowRight", []string{"bullet", "Pears", "2 of 2"}},
+		{"VO+ArrowRight", []string{"end of list"}},
 		{"VO+ArrowRight", []string{"horizontal splitter", onPage("horizontal splitter")}},
 		{"VO+ArrowRight", []string{"list", "2 items", onPage("list"), listHint}},
 		{"VO+ArrowRight", []string{"1.", "Wash", "1 of 2"}},
 		{"VO+ArrowRight", []string{"2.", "Peel", "2 of 2"}},
+		{"VO+ArrowRight", []string{"end of list"}},
 		{"VO+ArrowRight", []string{"vertical splitter", onPage("vertical splitter")}},
 		{"VO+ArrowRight", []string{"End"}},
 		// A <dl> says its count of terms and definitions (TetraLogical:
@@ -2157,6 +2167,7 @@ func TestE2EVoiceOverListMarkers(t *testing.T) {
 		{"VO+ArrowRight", []string{"Red", "definition", onIn("definition", "definition list")}},
 		{"VO+ArrowRight", []string{"Pear", "term", "2 of 2", onIn("term", "definition list")}},
 		{"VO+ArrowRight", []string{"Green", "definition", onIn("definition", "definition list")}},
+		{"VO+ArrowRight", []string{"end of definition list"}},
 	} {
 		nvda, vo, _ := browseStep(t, b, press(c.key))
 		if len(nvda) != 0 || !reflect.DeepEqual(vo, c.want) {

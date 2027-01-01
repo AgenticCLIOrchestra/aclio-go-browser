@@ -565,7 +565,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac); "Group items within" web tables is
   off by default, so VoiceOver "automatically interact[s] with a table and read[s] its contents, cell by cell"):
   coming to a group they say it ("list", "2 items"), the next press goes on into its first item ("Apples", "1 of
-  2"), and after its last item on past the group. A landmark (a banner, complementary, content information, main,
+  2"), and after its last item on past the group (a list stopping on "end of list" first: see Grouping behavior
+  below). A landmark (a banner, complementary, content information, main,
   navigation or search, and a form or region only with a name: a named `<section>`, not an unnamed one) is read
   through: coming to it they say its name and role ("Primary", "navigation"), its hint has VoiceOver already in it
   ("You are currently in a navigation.", no instruction to enter it), and after its last item they stop on its end,
@@ -649,7 +650,21 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   VoiceOver cursor); each other default is taken as the behaviour described above (low confidence), so the zero
   values change nothing. NVDA is unchanged by every one, and the keys VoiceOver takes reach neither NVDA nor the page.
   - **Grouping behavior** (`Preset.VoiceOverGrouping`): "standard" (the default) is the above, landmarks bookended
-    with their "end of <name> <role>" stop (measured, under default settings). "bookend groups"
+    with their "end of <name> <role>" stop (measured, under default settings). In DOM order a list of more than one
+    item (a `<ul>`, an `<ol>`, `role="list"`, or a `<dl>`) gets such a stop too, after its last item: "end of list",
+    "end of definition list" for a `<dl>`, never with the list's name, innermost first when a nested list or a
+    landmark ends with it ("end of list", then "end of navigation" for a `<ul>` ending a `<nav>`). VO+ArrowLeft from
+    the item after the list stops on it first, VO+Shift+ArrowRight / VO+Shift+ArrowLeft step over it with the list,
+    focus stays where it is, it has no hint or help tag, Mouse pointer "Follows" moves the pointer to the list, and
+    VO+A doesn't speak it. Apple: VoiceOver "indicates the number of items in the list and when it has reached the
+    end of the list" ([vo2711](https://support.apple.com/guide/voiceover/by-dom-or-group-mode-vo2711/mac));
+    [a11ysupport.io](https://a11ysupport.io/tests/tech__html__ul) recorded VoiceOver with Safari saying "end of
+    list" (and "end of description list" for a `<dl>`) with VO+Right, the reverse with VO+Left. Not recorded with
+    Chrome: medium confidence that Chrome gets the stop (VoiceOver builds the landmark's, measured with Chrome, from
+    the accessibility tree), medium-high for the words "end of list", low for "definition list" (Chrome's role
+    description; Safari says "description list"). A one-item list has none (not measured), nor have tables, list
+    boxes, menus and trees; navigating by grouping items keeps its own "end of list" inside a list it interacts
+    with. "bookend groups"
     ("VoiceOver marks where an area or group starts and ends"), "announce groups" ("announces when you enter or leave
     an area or group") and "ignore groups" ("doesn't identify or announce areas or groups") never stop on a group:
     VO+ArrowRight / VO+ArrowLeft (and VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Home / VO+End) go straight to its

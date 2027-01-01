@@ -163,9 +163,9 @@ func voHintKey(a *announcer, k key) (string, bool) {
 		return "", false
 	}
 	var said []string
-	// A landmark's end is outside the landmark: nothing there has a hint
-	// or a help tag.
-	atEnd := voOnLandmarkEnd(voCursorOf(a))
+	// A landmark's or a list's end is outside the group: nothing there has
+	// a hint or a help tag.
+	atEnd := voOnGroupEnd(voCursorOf(a))
 	switch strings.ToLower(k.base) {
 	case "n":
 		if !atEnd {
