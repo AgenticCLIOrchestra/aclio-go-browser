@@ -1101,7 +1101,7 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 // selects its number (colorFocus), VO+Space on a field focuses it, and OK
 // chooses the colour its fields make. In Chrome's print preview
 // (printpreview.go), VO+Space on Print or Cancel closes it, and on
-// Destination focuses it.
+// Destination would open its pop-up menu, which isn't simulated (nothing is said).
 func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
 	what := "the JavaScript dialog"
 	chooser := jd.kind == fileChooserKind
@@ -1180,7 +1180,7 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 				sayJSDialogControl(a, jd)
 				sayJSDialogVO(a, jd)
 			}
-			return fmt.Sprintf("VoiceOver focused the print preview's %s pop-up button (%q); its other options aren't simulated.", printPreviewWords.destination, printPreviewWords.printer), false, false
+			return fmt.Sprintf("VoiceOver pressed the print preview's %s pop-up button (%q), which opens its menu of printers; that menu isn't simulated, so nothing is said.", printPreviewWords.destination, printPreviewWords.printer), false, false
 		case preview && it.control == jsCancel:
 			return "VoiceOver pressed Cancel: Chrome closed its print preview without printing, and focus went back to the page.", false, true
 		case preview:

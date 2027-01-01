@@ -161,7 +161,7 @@ func TestPrintPreview(t *testing.T) {
 		}{
 			{jsOK, true, true, "VoiceOver pressed Print"},
 			{jsCancel, false, true, "VoiceOver pressed Cancel"},
-			{printDestination, false, false, "focused the print preview's Destination"},
+			{printDestination, false, false, "pressed the print preview's Destination"},
 		} {
 			a, jd := newPreview()
 			jd.focus = c.focus

@@ -1549,7 +1549,7 @@ hint after the pause ("You are currently on a button, inside of a dialog." …).
 is ("Microsoft Print to PDF", "Destination", "menu pop-up", "collapsed", "button"), Print and Cancel as "button".
 VO+ArrowRight / VO+ArrowLeft go over the title and the three controls, keyboard focus following the cursor onto a
 control (NVDA hears that focus change too), with the boundary sound at either end. VO+Space presses Print or Cancel,
-closing the dialog, and on Destination focuses it. Closing it by any key, VoiceOver says the page's focus again, as after a
+closing the dialog, and on Destination would open its pop-up menu of printers, which is not simulated (nothing is said). Closing it by any key, VoiceOver says the page's focus again, as after a
 JavaScript dialog. On the Mac, Command+P (`Meta+p`, Chrome's macOS `IDC_PRINT`, ⌘P) opens it as Control+P does. The
 page gets the keydown first and can cancel it, as for Command+L and Command+F. File > "Print…" in VO+M's menu bar opens
 it too, with no key reaching the page. The one change to NVDA's feed: after Command+P, or File > Print…, NVDA says the

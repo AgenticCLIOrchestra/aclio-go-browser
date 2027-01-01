@@ -609,7 +609,7 @@ dialogs. VoiceOver reads it as it reads a JavaScript dialog: "Print",
 ("Microsoft Print to PDF", "Destination", "menu pop-up", "collapsed",
 "button" for the Destination box), VO+ArrowRight / VO+ArrowLeft go over
 the title and controls (focus follows onto a control), VO+Space presses
-Print or Cancel, and closing it VoiceOver says the page's focus again.
+Print or Cancel (on Destination it would open the pop-up menu, not simulated), and closing it VoiceOver says the page's focus again.
 Both readers hear the Windows layout (Print before Cancel; on a real Mac
 Cancel comes first, and the printer would be the Mac's).
 

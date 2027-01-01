@@ -79,7 +79,7 @@ import (
 // VO+ArrowLeft go over the title and the controls (jsVOItems, keyboard focus
 // following the cursor onto a control, the focus change heard by both
 // readers, as in a JavaScript dialog), and VO+Space presses Print or Cancel
-// (on Destination it focuses it). Closing, VoiceOver speaks the page's focus
+// (on Destination it would open the pop-up menu, which isn't simulated: nothing is said). Closing, VoiceOver speaks the page's focus
 // again (voDescribeFocus), as after a JavaScript dialog or the Color dialog.
 // Command+P, Chrome's macOS IDC_PRINT (⌘P, macBrowserKey in browserkeys.go),
 // opens it as Control+P does, the page getting the keydown first; so does
