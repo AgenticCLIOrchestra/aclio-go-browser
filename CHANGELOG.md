@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.461.0] - 2027-01-01
+
+### Added
+- VoiceOver reacts to a `role="menu"` shown without focus (Chromium's menu-popup-start). Chromium on macOS posts it as `kAXMenuOpenedNotification` on the menu, and menu-popup-end as `kAXMenuClosedNotification` on the root document (`browser_accessibility_manager_mac.mm`, https://raw.githubusercontent.com/chromium/chromium/main/ui/accessibility/platform/browser_accessibility_manager_mac.mm). Under the rule NVDA's menuStart follows (no focus event of the batch went to a menu or menu item), VoiceOver's cursor now moves onto the menu and says it as the cursor says a menu ("Actions", "menu"), in VoiceOver's feed alone. After the pause comes the menu's hint, as for any item the cursor lands on ("You are currently on a menu.", "To enter this menu, press Control-Option-Shift-Down Arrow."), and VO+ArrowRight then reads the menu's first item. Before, VoiceOver heard nothing.
+- The cursor landing on the menu cuts off what VoiceOver was still saying in the batch, as any cursor landing does (README's "VoiceOver's cut-off speech").
+- Keyboard focus and VoiceOver's focus stay the page's. NVDA being absent, asleep or behind one of its windows doesn't stop it.
+- Nothing is said when:
+  - the menu's item is focused in the same script (VoiceOver says only the item);
+  - the menu is created (inserted shown, or inserted hidden and shown at once);
+  - the menu is behind the active aria-modal dialog, which Chromium on macOS prunes from what VoiceOver gets;
+  - the menu is hidden again (`kAXMenuClosedNotification`).
+- Confidence: medium-low for the cursor move, low for the wording. Apple documents nothing. The only report is with Safari, whose WebKit posts the same notification: "VoiceOver reacts by moving into the menu" (https://github.com/ramanacr/star-ng/pull/277). Electron's fix for menus created shown (https://github.com/electron/electron/pull/50377, Chromium issue 40794596) treats the notification as what screen readers rely on. Nobody has recorded it with Chrome.
+- NVDA is unchanged: its menuStart and menuEnd speech, focus and mode switching stay as they were.
+- The comments in `session/menustart.go` and `session/interrupt.go`, and the README's "Menu shown without focus (menuStart)" and "VoiceOver's cut-off speech" bullets, describe it.
+- Tests: `TestVoMenuOpened` (the cursor move, the speech, the hint, the cut-off, focus unchanged, a menu pruned around a modal dialog). `TestE2EMenuStartFocus` now checks VoiceOver's speech for each way of revealing a menu and asleep, the button's speech cut off, and the item alone when it is focused. It adds a button that removes a menu's `hidden` attribute followed by VO+ArrowRight, the same with the first item focused, and a menu behind an aria-modal dialog. Its NVDA assertions are unchanged.
+
 ## [0.460.0] - 2026-12-31
 
 ### Added
@@ -6571,6 +6587,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.461.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.460.0...v0.461.0
 [0.460.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.459.0...v0.460.0
 [0.459.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.458.0...v0.459.0
 [0.458.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.4...v0.458.0

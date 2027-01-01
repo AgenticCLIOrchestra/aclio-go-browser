@@ -60,7 +60,9 @@ import (
 //     (pauseVO), as Shift pauses NVDA's: what it said so far is cut off,
 //     unless a second two-finger tap resumes it before VoiceOver says
 //     anything new or is cut off otherwise.
-//   - Focus landing on another element cuts off all it was still saying.
+//   - Focus landing on another element cuts off all it was still saying;
+//     so does the VoiceOver cursor moving onto a menu shown without focus
+//     (AXMenuOpened, menustart.go's voMenuOpened).
 //   - An assertive live region (an alert's too) cuts off all it was saying;
 //     a polite one is queued, and cuts nothing off but the speech for an
 //     expanded change it came with (below), except during a Read All still
