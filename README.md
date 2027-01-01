@@ -2074,7 +2074,17 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     VO+ArrowLeft / VO+ArrowRight walk through on the same visual line of the page as the cursor's (an item's line
     boxes overlapping the one before's), joined by one blank cell. So with
     `<a href="#">Home</a> <button aria-braillelabel="OK" aria-brailleroledescription="btn">Okay</button> <a href="#">News</a>`
-    on one line, VO+ArrowRight onto the button says "Okay", "button" and shows "Home link OK btn News link".
+    on one line, VO+ArrowRight onto the button says "Okay", "button" and shows "Home lnk OK btn News lnk".
+  - Role abbreviations: without `aria-brailleroledescription` the role word is shown abbreviated, after the
+    item's text as VoiceOver speaks it there: "btn" for "button", "lnk" for "link", "vlnk" for a visited link (its
+    spoken "visited" left out), "ed" for "edit text", "sch" for "search text field", and "N hd" for "heading level
+    N" ("Home lnk", "Submit btn", "Email ed", "Welcome 1 hd"). Source: VoiceOver users on the AppleVis forum,
+    "[Learning braille with tech](https://www.applevis.com/forum/braille-apple-products/learning-braille-tech?page=1)"
+    (read through search summaries only). Apple documents none of it, so confidence is low to medium. Other role
+    words (a heading without a level, "secure edit text", "email", "telephone", "url", "text entry area", …), an
+    author's `aria-roledescription`, every other part, and the "actions available" / "dropdown available" the same
+    users report are unknown and stay spelled out as spoken. `aria-brailleroledescription` still replaces the role
+    word verbatim. Speech is unchanged, and so is NVDA's braille, which has its own table.
   - The cursor: "In multi-item mode VoiceOver raises dots 7 and 8 to indicate the position of the VoiceOver cursor".
     The announcement then has a second row, after a newline, of `⣀` (dots 7-8) under each of the cursor's item's
     cells (`DescribeAnnouncement` lines it up under them). In a focused text field the insertion point is dot 8
@@ -2097,7 +2107,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
     Advance Duration (the seconds before the display advances to the next line on its own) isn't simulated: the
     display moves only when panned or when the cursor or focus moves.
   - Apple prints no cell contents or role abbreviations, so beyond the two attributes the rendering is low
-    confidence, kept in one table (`preset/voiceover_braille.go`): VoiceOver Utility's Default Braille Verbosity
+    confidence, kept in one table (`preset/voiceover_braille.go`): the role abbreviations above, VoiceOver Utility's Default Braille Verbosity
     High ([cpvouverbbraille](https://support.apple.com/guide/voiceover/cpvouverbbraille/mac)), one cell a character
     (uncontracted), a 40-cell display, one blank cell between items, the dots 7-8 row's characters, and no status
     cells (they are optional: [cpvoubrastatus](https://support.apple.com/guide/voiceover/cpvoubrastatus/mac)).

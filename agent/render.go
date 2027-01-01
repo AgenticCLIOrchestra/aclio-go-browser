@@ -405,7 +405,9 @@ only those the page itself marks.`
 const voiceOverBrailleGuide = `VoiceOver shows each item its cursor or focus lands on on a braille display
 here, given as "VoiceOver braille: …" after what VoiceOver said: the parts it
 speaks of each item, with aria-braillelabel in place of the name and
-aria-brailleroledescription in place of the role word. Unless the preset
+aria-brailleroledescription in place of the role word; without it a few role
+words are abbreviated (btn button, lnk link, vlnk visited link, ed edit text,
+sch search text field, "N hd" heading level N). Unless the preset
 turns VoiceOver Utility's "Show multiple items" off, the line also has the
 items beside it on the same visual line of the page, with a second row of ⣀
 (dots 7 and 8) under the cursor's item; ⢀ and ⡀ (dots 8 and 7) either side

@@ -74,7 +74,10 @@ type Preset struct {
 	// VoiceOver speaks of it joined by spaces, with the name replaced by
 	// the element's aria-braillelabel and the role word by its
 	// aria-brailleroledescription when present (Chromium gives both to
-	// VoiceOver verbatim: AXBrailleLabel, AXBrailleRoleDescription); dots 7
+	// VoiceOver verbatim: AXBrailleLabel, AXBrailleRoleDescription), and
+	// without the latter a few role words abbreviated ("btn", "lnk",
+	// "vlnk", "ed", "sch", "N hd"; low to medium confidence, from VoiceOver
+	// users' reports); dots 7
 	// and 8 under the cursor's item. Braille Keyboard Input's panning
 	// chords (VO+Y, then d+Space / k+Space) pan along it,
 	// VoiceOverBrailleCells cells at a time, a word never split, on to the

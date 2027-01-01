@@ -1,6 +1,8 @@
 package preset
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -42,7 +44,21 @@ import (
 // item is the parts VoiceOver speaks of it (High verbosity), its text and
 // role word, joined by spaces, its sounds left out, the name and the role
 // word replaced by the two attributes (on focus, those of the ancestor
-// context VoiceOver speaks with it too); the items side by side are joined
+// context VoiceOver speaks with it too).
+//
+// Without aria-brailleroledescription the role word is abbreviated (roles,
+// headingLevel). Low to medium confidence: VoiceOver users on the AppleVis
+// forum ("Learning braille with tech",
+// https://www.applevis.com/forum/braille-apple-products/learning-braille-tech)
+// report that braille shows the spoken role abbreviated after the item's
+// text: "btn" button, "lnk" link, "vlnk" visited link, "ed" edit field,
+// "sch" search field, and a heading level 1 "AppleVis" as "AppleVis 1 hd";
+// Apple documents none of it. Only those words are abbreviated; the rest
+// (a heading without a level, "secure edit text", "email", "telephone",
+// "url", "text entry area", every other role, and an author's
+// aria-roledescription) is unknown and stays spelled out, as are every
+// other part and the "actions available" / "dropdown available" the same
+// users report. The items side by side are joined
 // by one blank cell; one character is one cell (uncontracted, as
 // VoiceOver's default); the display is VoiceOverBrailleCells cells wide; no
 // status cells are shown. The raised dots under the cells are given as a
@@ -56,7 +72,39 @@ var voBrailleTable = struct {
 	sound         string // the prefix of a sound item, left out
 	cursor        rune   // dots 7 and 8: under the VoiceOver cursor's cells
 	dot7, dot8    rune   // the cells after and before the insertion point
-}{cells: VoiceOverBrailleCells, separator: " ", itemSeparator: " ", sound: "(sound: ", cursor: '⣀', dot7: '⡀', dot8: '⢀'}
+	// roles is a spoken role word's braille abbreviation (roleWord's
+	// words); a word not in it is shown as spoken.
+	roles map[string]string
+	// visited is the state word VoiceOver speaks of a visited link, and
+	// visitedLink what a visited link's role word shows, "visited" left out.
+	visited, visitedLink string
+	// heading is the spoken "heading level N" (wording.headingLevel),
+	// headingLevel its braille, N the same.
+	heading, headingLevel string
+}{
+	cells: VoiceOverBrailleCells, separator: " ", itemSeparator: " ", sound: "(sound: ", cursor: '⣀', dot7: '⡀', dot8: '⢀',
+	roles: map[string]string{
+		"button":            "btn",
+		"link":              "lnk",
+		"edit text":         "ed", // a textbox (roleWords)
+		"search text field": "sch",
+	},
+	visited: "visited", visitedLink: "vlnk",
+	heading: "heading level %d", headingLevel: "%d hd",
+}
+
+// voBrailleRoleAbbreviation is the braille of word, a role word VoiceOver
+// speaks (voBrailleTable): ok false when it isn't abbreviated.
+func voBrailleRoleAbbreviation(word string) (string, bool) {
+	if b, ok := voBrailleTable.roles[word]; ok {
+		return b, true
+	}
+	var n int
+	if _, err := fmt.Sscanf(word, voBrailleTable.heading, &n); err == nil && fmt.Sprintf(voBrailleTable.heading, n) == word {
+		return fmt.Sprintf(voBrailleTable.headingLevel, n), true
+	}
+	return "", false
+}
 
 // VoiceOverBrailleCells is how many cells the simulated braille display
 // shows at once (low confidence: a common 40-cell display).
@@ -91,29 +139,35 @@ type VoiceOverBrailleRow struct {
 }
 
 // VoiceOverBrailleSubstitutions is what VoiceOver's braille shows of fe in
-// place of the words it speaks: its name (collapsed) by its BrailleLabel,
-// and its role word by its BrailleRoleDescription, as AnnounceWith (with
-// o) words fe; nil when fe has neither attribute. A role word is found as
-// the one word AnnounceWith changes when the braille role description
-// stands as fe's aria-roledescription.
+// place of the words it speaks, as AnnounceWith (with o) words fe: its name
+// (collapsed) by its BrailleLabel, and its role word by its
+// BrailleRoleDescription, as written (Chromium's AXBrailleRoleDescription).
+// Without a BrailleRoleDescription (or an author's aria-roledescription) a
+// role word voBrailleTable abbreviates is replaced by its abbreviation, and
+// a visited link's "visited" state by "" (left out, its "link" shown as
+// "vlnk"). nil when nothing is replaced.
 func VoiceOverBrailleSubstitutions(fe *FocusedElement, lang Language, o VoiceOverOptions) map[string]string {
-	if fe == nil || fe.BrailleLabel == "" && fe.BrailleRoleDescription == "" {
+	if fe == nil {
 		return nil
 	}
 	sub := map[string]string{}
-	if fe.BrailleRoleDescription != "" {
-		spoken := AnnounceWith(fe, nil, lang, o)
-		g := *fe
-		d := fe.BrailleRoleDescription
-		g.RoleDescription = &d
-		shown := AnnounceWith(&g, nil, lang, o)
-		if len(spoken) == len(shown) {
-			for i := range spoken {
-				if spoken[i] != shown[i] {
-					sub[spoken[i]] = shown[i]
-				}
-			}
+	switch {
+	case fe.BrailleRoleDescription != "":
+		if spoken, i := voBrailleRoleWord(fe, lang, o, nil); i >= 0 {
+			sub[spoken[i]] = fe.BrailleRoleDescription
 		}
+	case deref(fe.RoleDescription) == "":
+		abbreviated := func(s string) bool { _, ok := voBrailleRoleAbbreviation(s); return ok }
+		spoken, i := voBrailleRoleWord(fe, lang, o, abbreviated)
+		if i < 0 {
+			break
+		}
+		b, _ := voBrailleRoleAbbreviation(spoken[i])
+		if b == voBrailleTable.roles["link"] && slices.Contains(spoken, voBrailleTable.visited) {
+			b = voBrailleTable.visitedLink
+			sub[voBrailleTable.visited] = ""
+		}
+		sub[spoken[i]] = b
 	}
 	if fe.BrailleLabel != "" {
 		name := ""
@@ -122,7 +176,37 @@ func VoiceOverBrailleSubstitutions(fe *FocusedElement, lang Language, o VoiceOve
 		}
 		sub[name] = fe.BrailleLabel
 	}
+	if len(sub) == 0 {
+		return nil
+	}
 	return sub
+}
+
+// voBrailleRoleStandIn stands as an element's aria-roledescription to find
+// which spoken part is its role word: no role word is it.
+const voBrailleRoleStandIn = "\x00"
+
+// voBrailleRoleWord is what AnnounceWith (with o) says of fe and the index
+// of its role word in it: the one part that changes when a stand-in is fe's
+// aria-roledescription. -1 when there is none, or when keep (nil for any)
+// rejects it; AnnounceWith isn't asked again when keep rejects every part.
+func voBrailleRoleWord(fe *FocusedElement, lang Language, o VoiceOverOptions, keep func(string) bool) ([]string, int) {
+	spoken := AnnounceWith(fe, nil, lang, o)
+	if keep != nil && !slices.ContainsFunc(spoken, keep) {
+		return spoken, -1
+	}
+	g := *fe
+	d := voBrailleRoleStandIn
+	g.RoleDescription = &d
+	shown := AnnounceWith(&g, nil, lang, o)
+	if len(spoken) != len(shown) {
+		return spoken, -1
+	}
+	i := slices.Index(shown, voBrailleRoleStandIn)
+	if i < 0 || keep != nil && !keep(spoken[i]) {
+		return spoken, -1
+	}
+	return spoken, i
 }
 
 // VoiceOverBrailleContextSubstitutions is VoiceOverBrailleSubstitutions for
@@ -138,9 +222,9 @@ func VoiceOverBrailleContextSubstitutions(c ContextItem, lang Language, o VoiceO
 
 // VoiceOverBrailleLine is the braille VoiceOver shows for an item it
 // speaks as spoken: the parts joined (voBrailleTable), sounds left out,
-// each spoken word sub has replaced, once, by its braille. A braille label
-// for an item that speaks no name (sub's "") comes first. "" when nothing
-// is shown.
+// each spoken word sub has replaced, once, by its braille (left out when
+// that is ""). A braille label for an item that speaks no name (sub's "")
+// comes first. "" when nothing is shown.
 func VoiceOverBrailleLine(spoken []string, sub map[string]string) string {
 	done := map[string]bool{}
 	var parts []string
@@ -152,6 +236,9 @@ func VoiceOverBrailleLine(spoken []string, sub map[string]string) string {
 		key := strings.Join(strings.Fields(t), " ")
 		if b, ok := sub[key]; ok && key != "" && !done[key] {
 			done[key] = true
+			if b == "" {
+				continue
+			}
 			t = b
 		}
 		parts = append(parts, t)
