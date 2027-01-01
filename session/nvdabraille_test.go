@@ -355,6 +355,19 @@ func TestNVDABrailleWindowKeys(t *testing.T) {
 	if got, want := nvdaBrailleShownNow(a), []string{"dot 1 2\t\tInputs braille dots via the"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("input help, dots: shown %q, want %q", got, want)
 	}
+	// The simulation's stand-ins for bk:dot7, bk:dot8 and both, and a
+	// zero-padded cell number, are named as NVDA names them.
+	for key, prefix := range map[string]string{
+		"braille:enter":                "dot 8\t\t",
+		"braille:eraseLastCell":        "dot 7\t\t",
+		"braille:translate":            "dot 7 8\t\t",
+		"braille:routing02+routing005": "multiRouting2+5\t\t",
+	} {
+		press(key)
+		if got := nvdaBrailleShownNow(a); len(got) != 1 || !strings.HasPrefix(got[0], prefix) {
+			t.Errorf("input help, %s: shown %q, want prefix %q", key, got, prefix)
+		}
+	}
 	if res := press("braille:scrollBack"); strings.Contains(res, "described") {
 		t.Errorf("input help, scrollBack (bypassInputHelp): %q", res)
 	}

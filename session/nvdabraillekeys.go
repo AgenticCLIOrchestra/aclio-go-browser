@@ -1185,6 +1185,17 @@ func nvdaBrailleGestureName(a *announcer, s string, script nvdaBrailleScript, ar
 	name := strings.ToLower(strings.TrimSpace(s[len(nvdaBrailleKeyPrefix):]))
 	switch script {
 	case nvdaBrailleDots, nvdaBrailleEraseLastCell, nvdaBrailleEnter, nvdaBrailleTranslate:
+		if script != nvdaBrailleDots && arg == 0 {
+			// Simulated as bk:dot7, bk:dot8 and both.
+			switch script {
+			case nvdaBrailleEraseLastCell:
+				arg = 1 << 6
+			case nvdaBrailleEnter:
+				arg = 1 << 7
+			default:
+				arg = 1<<6 | 1<<7
+			}
+		}
 		if arg == 0 {
 			return tr(a, "space")
 		}
@@ -1197,7 +1208,11 @@ func nvdaBrailleGestureName(a *announcer, s string, script nvdaBrailleScript, ar
 		// multiRouting's cellIndexes, in the order pressed.
 		var cells []string
 		for _, part := range strings.Split(name, "+") {
-			cells = append(cells, strings.TrimPrefix(part, "routing"))
+			part = strings.TrimPrefix(part, "routing")
+			if n, err := strconv.Atoi(part); err == nil {
+				part = strconv.Itoa(n)
+			}
+			cells = append(cells, part)
 		}
 		return "multiRouting" + strings.Join(cells, "+")
 	}

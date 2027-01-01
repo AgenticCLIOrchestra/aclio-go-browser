@@ -86,7 +86,7 @@ func inputHelpKey(a *announcer, st *nvdaState, pressed, k key, unbound, passed b
 	// braille.handler.message before any speech, with the raw texts.
 	nvdaBrailleMessage(a, inputHelpBraille(name, c.c, doc))
 	sayNVDASymbolsAll(a, name)
-	c.say(a)
+	sayInputHelpChar(a, c)
 	if doc != "" {
 		sayNVDA(a, doc)
 	}
@@ -205,8 +205,8 @@ func inputHelpCharacterOf(a *announcer, name, c string) inputHelpChar {
 	return inputHelpChar{c: c, spell: spell, spelled: spelled}
 }
 
-// say speaks the character, when it is reported.
-func (h inputHelpChar) say(a *announcer) {
+// sayInputHelpChar speaks h's character, when it is reported.
+func sayInputHelpChar(a *announcer, h inputHelpChar) {
 	switch {
 	case h.c == "":
 	case h.spell:
