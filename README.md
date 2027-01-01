@@ -1330,11 +1330,12 @@ for it, as Windows takes it (`WM_CLOSE`); in input help it is only named ("alt p
 page it closes that window as Escape or Cancel does there, with the same outcome and speech: NVDA's own windows (a wx
 dialog's close handler is its Cancel / escape button, a message box's its fallback action; the screen curtain's warning
 has none and stays, as on Escape), the JavaScript dialogs, the Open and Color dialogs and Chrome's permission prompt
-(views dialogs and Windows' common dialogs close cancelled), NVDA then speaking the focus coming back; VoiceOver, where
-it reads such a window, hears what it hears after Escape, the page's focus again. The Mac's Option+F4 is no such key. What the screen readers say is what they say for the same change
-by other means: a back, forward or reload is a page load (NVDA's say all or "<title> document", the mode's sound, the
-cursor kept per address; VoiceOver's "<title>", "web content" while NVDA is in focus mode), and a tab key is
-`tabSwitch` / `tabClose` (`switchTab` / `closeTab`). As in Chrome, a page's keydown handler can cancel the keys Chrome
+(not Chrome's print preview, where it isn't simulated) (views dialogs and Windows' common dialogs close cancelled),
+NVDA then speaking the focus coming back; VoiceOver, where it reads such a window, hears what it hears after Escape,
+the page's focus again. The Mac's Option+F4 is no such key. What the screen readers say is what they say for the same
+change by other means: a back, forward or reload is a page load (NVDA's say all or "<title> document", the mode's
+sound, the cursor kept per address; VoiceOver's "<title>", "web content" while NVDA is in focus mode), and a tab key
+is `tabSwitch` / `tabClose` (`switchTab` / `closeTab`). As in Chrome, a page's keydown handler can cancel the keys Chrome
 doesn't reserve (back, forward, the reloads, Control+1 … 9: the key reaches the page first, and Chrome acts only if
 `preventDefault` wasn't called), but never the reserved ones (Control+Tab, Control+Shift+Tab, Control+PageDown,
 Control+PageUp, Control+W, Control+F4: `IsReservedCommandOrKey`'s `kReservedCommandIds`), which don't reach the page. In input help
@@ -1508,6 +1509,39 @@ reaches with VO+M (see VoiceOver's keys). VoiceOver's feed is unchanged for thes
 (a modifier's name, with its announcement on) and nothing of the toolbar's focus moves or the menu; a command an item
 runs (Find..., New tab) is heard as its key's. VoiceOver reads and presses the toolbar with its own keys, from Chrome's
 window (VO+Shift+ArrowUp out of the web area: see VoiceOver's keys).
+
+**Chrome's print preview** (`session/printpreview.go`), as NVDA hears it on Windows. A page's `window.print()` (a "Print
+invoice" button: Enter or Space on it, a click, or the `javascript` action), or Control+P (`IDC_PRINT`, in browse and
+focus mode alike: NVDA binds no Control+P, its only `kb:control+p` being a Papenmeier braille display's; the page gets
+the keydown first and can cancel it with `preventDefault`, as for Chrome's other keys it doesn't reserve; from the
+address bar, the find bar or the toolbar too), opens Chrome's print preview, a tab-modal dialog over the tab. Headless
+Chromium shows none: a page-side script replaces `window.print` and notes the call, and once the action is done the
+session opens the dialog, held as the Color dialog is: the page is left alone until it closes (an action on the page
+fails, saying so), and every key goes to the dialog. NVDA says the dialog, then its focused control: "Print", "dialog",
+"Print", "button" (Chrome focuses the Print button once the preview is ready). Tab and Shift+Tab go round its
+Destination combo box ("Destination", "combo box", "Microsoft Print to PDF", "collapsed"), Print and Cancel, wrapping,
+each said as a focus change; its other settings (Pages, Copies, Layout, Color, More settings), the preview itself and
+the destination's other options aren't simulated. Enter or Space on Print or Cancel, or Escape anywhere, closes it, and
+NVDA speaks focus coming back to the document (in browse mode the document and the line at its cursor, in focus mode
+the document and the focused element), as after the Color dialog. The action's result says the print preview opened
+and that printing itself isn't simulated: Print prints nothing. NVDA+T says "Print"; NVDA's report, review and global
+commands, its object navigation and NVDA+B work over the dialog and the three controls, as in the Color dialog. The
+page's script isn't held while the dialog is open (in Chrome `window.print()` returns once it closes), Chrome's
+`beforeprint` / `afterprint` events aren't fired, a cross-origin frame's `window.print()` isn't noticed, and the app and
+context menus' Print... item still says it isn't simulated. Confidence: the words, the initial focus on Print and the
+controls' order (Print before Cancel on Windows) are high, from Chromium's print preview resources
+(`chrome/app/printing_strings.grdp`'s `IDS_PRINT_PREVIEW_TITLE` "Print", `IDS_PRINT_PREVIEW_PRINT_BUTTON` "Print",
+`IDS_PRINT_PREVIEW_DESTINATION_LABEL` "Destination", and `IDS_CANCEL`, as `print_preview_ui.cc` maps them;
+`chrome/browser/resources/print_preview/ui/`'s `button_strip.ts`, `button_strip.html.ts`, `destination_select.html.ts`
+and `sidebar.html.ts`; `PrintPreviewDialogDelegate::GetAccessibleDialogTitle` naming the dialog "Print"), which the
+chromium reference doesn't hold. The destination shown, Windows' "Microsoft Print to PDF" as the default printer, is low
+confidence (it is the user's default printer; "Save as PDF" would make the button "Save"). How NVDA groups the dialog's
+ancestors is medium-low confidence: the preview is a web document (chrome://print, titled "Print preview dialog") that
+NVDA would give its own browse mode, with a say all as it loads depending on when Chrome focuses Print, and "Focus mode"
+on the combo box; none of that is simulated, and NVDA reads the dialog and the focused control as in a JavaScript
+dialog. VoiceOver's feed is unchanged: this is Chrome's Windows print preview, and VoiceOver hears none of it, as for
+Chrome's toolbar and app menu: nothing as it opens, as focus moves in it or as it closes; its VO keys do nothing while
+it is open (the page is frozen), and Command+P is no print key here.
 
 **Web notifications and Chrome's permission prompts** (`session/notifications.go`), as NVDA hears them on Windows. While
 a preset announces, a script in every document replaces the page's `Notification` (its constructor, `permission` and

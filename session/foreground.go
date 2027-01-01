@@ -744,6 +744,8 @@ func jsDialogForeground(a *announcer, jd *jsDialog) string {
 		msg += " Only the Colors panel's simulated controls (the Red, Green and Blue sliders, Hex Color #) are read; its other AppKit controls aren't simulated."
 	} else if jd.kind == colorChooserKind {
 		msg += " Only the Color dialog's simulated controls (OK, Cancel, Red:, Green:, Blue:) are read; its other Windows controls aren't simulated."
+	} else if jd.kind == printPreviewKind {
+		msg += " Only the print preview's simulated controls (Destination, Print, Cancel) are read; the rest of its page (its other settings, the preview) isn't simulated."
 	} else if jd.kind != fileChooserKind {
 		msg += " In Chrome the dialog is inside the browser window, which stays the foreground window NVDA reads; the simulation has none of that window's other objects, so NVDA read the dialog's own."
 	} else {

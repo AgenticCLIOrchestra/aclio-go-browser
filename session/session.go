@@ -143,6 +143,11 @@ type Browser struct {
 	closed       bool
 	selectMenus  bool // native <select> menus behave as on Linux (see selectmenu.go)
 	formPopups   bool // Chrome's datalist, date and time popups are emulated (see formpopup.go)
+	// printPreview is set when window.print() opens Chrome's print preview
+	// (see printpreview.go); printAsked is the key that asked for it in the
+	// action being done ("Control+P"), "" for none.
+	printPreview bool
+	printAsked   string
 	// macColorPanel has a colour input open the Mac's Colors panel, not
 	// Windows' Color dialog (Opts.MacColorPanel, see colorpanel.go).
 	macColorPanel bool
@@ -282,6 +287,10 @@ func Open(opts Opts) (*Browser, error) {
 	if err := installFormPopups(b); err != nil {
 		_ = Close(b)
 		return nil, fmt.Errorf("session: installing the form popups: %w", err)
+	}
+	if err := installPrintPreview(b); err != nil {
+		_ = Close(b)
+		return nil, fmt.Errorf("session: installing the print preview: %w", err)
 	}
 
 	// A persistent context opens with a page already; reuse it.

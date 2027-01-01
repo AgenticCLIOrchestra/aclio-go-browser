@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.464.0] - 2027-01-01
+
+### Added
+- NVDA: Chrome's print preview. A page's `window.print()` (a "Print invoice" button, a click, the `javascript` action) or Control+P (`IDC_PRINT`) now opens a modal print dialog over the tab, as Chrome on Windows does. Before, `window.print()` said nothing and Control+P reached the page as an ordinary key, so a blind agent couldn't tell whether printing worked. NVDA binds no Control+P (its only `kb:control+p` is a Papenmeier braille display's), so it reaches Chrome in browse mode and in focus mode. The page gets the keydown first and can cancel it, as for Chrome's other keys it doesn't reserve.
+  - NVDA says "Print", "dialog", then "Print", "button", where Chrome puts focus once the preview is ready (`button_strip.ts`). Tab and Shift+Tab go round its Destination combo box ("Destination", "combo box", "Microsoft Print to PDF", "collapsed"), Print and Cancel, in the sidebar's order (Print before Cancel on Windows). Enter or Space on Print or Cancel, or Escape, closes it, and NVDA says focus coming back to the document (`returnToDocument`).
+  - Every key goes to the dialog while it is open, and actions on the page fail. The action's result says the print preview opened and that printing itself isn't simulated. NVDA+T ("Print"), NVDA's report, review and global commands, object navigation and NVDA+B work over the dialog and its three controls.
+  - Words from Chromium's print preview resources (`IDS_PRINT_PREVIEW_TITLE`, `IDS_PRINT_PREVIEW_PRINT_BUTTON`, `IDS_PRINT_PREVIEW_DESTINATION_LABEL`, `IDS_CANCEL`, `GetAccessibleDialogTitle`): high confidence. The default destination is low confidence. How NVDA groups the dialog's ancestors is medium-low confidence: the preview's own browse mode document isn't simulated.
+  - Not simulated: the dialog's other settings and the preview; holding the page's script until the dialog closes; `beforeprint` / `afterprint`; `window.print()` in a cross-origin frame; the app and context menus' Print... item, which still says it isn't simulated.
+- Unchanged: VoiceOver's feed. This is Chrome's Windows print preview, so VoiceOver says nothing as it opens, moves or closes, as for Chrome's Windows toolbar and app menu. Its VO keys do nothing while the dialog is open.
+- Code: the new `session/printpreview.go` (`printPreviewJS`, `printPreviewOpened`, `requestPrintPreview`, `printPreviewKeyLocked`, `closePrintPreview`), a jsDialog of kind `printPreviewKind` held in the dialog gate (`g.print`; the gate's checks are now `held`), and `cmdPrint` in `browserKey`.
+- Docs: the README's new "Chrome's print preview" paragraph, and agent/SCREEN_READER.md.
+- Tests: the new `TestPrintPreview` (wording, tab order, closing keys, VO keys, NVDA+B and object navigation, Control+P) and `TestE2EPrintDialog` (`window.print()` from a button, Control+P in browse and focus mode, Escape, Cancel, Print, focus coming back, a cancelled Control+P).
+
 ## [0.463.1] - 2027-01-01
 
 ### Fixed
@@ -6658,6 +6671,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.464.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.463.1...v0.464.0
 [0.463.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.463.0...v0.463.1
 [0.463.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.4...v0.463.0
 [0.462.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.3...v0.462.4

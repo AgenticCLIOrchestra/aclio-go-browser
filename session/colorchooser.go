@@ -162,7 +162,7 @@ func colorChooserOpened(b *Browser) *string {
 	processAnnouncements(a)
 	g := a.gate
 	g.mu.Lock()
-	if g.dialog != nil || g.chooser != nil || g.color {
+	if g.held() {
 		g.mu.Unlock()
 		return nil
 	}

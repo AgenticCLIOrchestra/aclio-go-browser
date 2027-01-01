@@ -128,14 +128,21 @@ type dialogGate struct {
 	// chooser is the open file chooser, nil for none (see filechooser.go);
 	// unreported is set until an action has reported it.
 	chooser playwright.FileChooser
-	// color is set while the Color dialog is open (see colorchooser.go).
+	// color is set while the Color dialog is open (see colorchooser.go),
+	// print while Chrome's print preview is (see printpreview.go).
 	color      bool
+	print      bool
 	unreported bool
 	opened     chan struct{} // closed when a dialog opens; a new one after it closes
 	shown      chan struct{} // closed once NVDA has spoken the open dialog (or it was let go)
 	// pending is closed once the action that opened the dialog has returned
 	// (it waits for the dialog's answer); nil for none.
 	pending chan struct{}
+}
+
+// held reports whether a dialog holds the page, with g.mu held.
+func (g *dialogGate) held() bool {
+	return g.dialog != nil || g.chooser != nil || g.color || g.print
 }
 
 func newDialogGate() *dialogGate {
@@ -149,7 +156,7 @@ func dialogOpen(g *dialogGate) bool {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.dialog != nil || g.chooser != nil || g.color
+	return g.held()
 }
 
 // setDialogPage makes p the tab whose dialogs are held.
@@ -168,7 +175,7 @@ func releaseDialog(g *dialogGate) chan struct{} {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	pending := g.pending
-	g.dialog, g.chooser, g.color, g.unreported, g.pending, g.shown = nil, nil, false, false, nil, nil
+	g.dialog, g.chooser, g.color, g.print, g.unreported, g.pending, g.shown = nil, nil, false, false, false, nil, nil
 	g.opened = make(chan struct{})
 	return pending
 }
@@ -182,7 +189,7 @@ func gateCall[T any](g *dialogGate, f func() (T, error)) (T, error) {
 		return f()
 	}
 	g.mu.Lock()
-	open, opened := g.dialog != nil || g.chooser != nil || g.color, g.opened
+	open, opened := g.held(), g.opened
 	g.mu.Unlock()
 	if open {
 		return zero, errDialogOpen
@@ -257,7 +264,7 @@ func lockWithin(mu *sync.Mutex, d time.Duration) bool {
 func holdDialog(a *announcer, d playwright.Dialog) {
 	g := a.gate
 	g.mu.Lock()
-	if g.page == nil || d.Page() != g.page || g.dialog != nil || g.chooser != nil || g.color {
+	if g.page == nil || d.Page() != g.page || g.held() {
 		g.mu.Unlock()
 		letGo(d)
 		return
@@ -404,6 +411,9 @@ func jsDialogControls(jd *jsDialog) []jsControl {
 	if jd.kind == colorChooserKind {
 		return colorChooserControls // see colorchooser.go
 	}
+	if jd.kind == printPreviewKind {
+		return printPreviewControls // see printpreview.go
+	}
 	if jd.kind == fileChooserKind && jd.errorBox != "" {
 		return []jsControl{jsMessageOK}
 	}
@@ -439,6 +449,9 @@ func jsDialogElement(jd *jsDialog) *preset.FocusedElement {
 	}
 	if jd.kind == colorChooserKind {
 		return colorChooserElement(jd) // see colorchooser.go
+	}
+	if jd.kind == printPreviewKind {
+		return printPreviewElement(jd) // see printpreview.go
 	}
 	if jd.kind == findBarKind {
 		return findBarElement(jd) // Chrome's find bar (see chromeui.go)
@@ -614,8 +627,12 @@ func voiceOverTracks(a *announcer) bool {
 // folder:" field as VoiceOver alone sees it (jsDialogVOElement); and so is
 // the Color dialog (colorchooser.go), as AppKit's "Colors" window, once
 // jd.focus is its control again (not jsField, which isn't among its
-// jsVOItems).
+// jsVOItems). Chrome's print preview (printpreview.go) is Windows' alone:
+// VoiceOver says nothing of it.
 func sayJSDialogVO(a *announcer, jd *jsDialog) {
+	if jd.kind == printPreviewKind {
+		return
+	}
 	cur := jsDialogVOElement(jd)
 	if jd.voLast == nil || voiceOverTracks(a) {
 		jd.voCursor = jsVOFocusItem(jd)
@@ -657,6 +674,9 @@ func jsDialogResult(jd *jsDialog) string {
 	}
 	if jd.kind == colorChooserKind {
 		return colorChooserResult(jd)
+	}
+	if jd.kind == printPreviewKind {
+		return printPreviewResult(jd, "")
 	}
 	keys := "Enter or Space presses OK, Escape or Alt+F4 dismisses it"
 	switch jd.kind {
@@ -789,6 +809,9 @@ func performInDialog(b *Browser, act action.Action) (*string, error) {
 	}
 	if jd := openDialogOf(b); jd != nil && jd.kind == colorChooserKind {
 		return nil, fmt.Errorf("the page's colour input opened Windows' Color dialog, and keys go to it, so %s can't act on the page: close the dialog first (Enter presses OK, choosing the colour, Escape or Alt+F4 cancels)", act.Type)
+	}
+	if jd := openDialogOf(b); jd != nil && jd.kind == printPreviewKind {
+		return nil, fmt.Errorf("Chrome's print preview is open over the tab, and keys go to it, so %s can't act on the page: close it first (Escape, or Enter on its Cancel button)", act.Type)
 	}
 	if fileChooserShown(b) {
 		return nil, fmt.Errorf("the page's file input opened Windows' Open dialog, and keys go to it, so %s can't act on the page: close the dialog first (type an artifact's name and press Enter to upload it, or Escape or Alt+F4 to cancel)", act.Type)
@@ -1072,6 +1095,10 @@ func jsDialogReport(a *announcer, jd *jsDialog, cmd reportCommand, repeats int) 
 // selects its number (colorFocus), VO+Space on a field focuses it, and OK
 // chooses the colour its fields make.
 func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
+	if jd.kind == printPreviewKind {
+		// Windows' alone (printpreview.go): VoiceOver says nothing.
+		return "Chrome's print preview is open over the tab and has the keys; VoiceOver hears nothing of it, so the VO key did nothing (VoiceOver said nothing), and it didn't reach the page. Close the print preview first (Escape).", false, false
+	}
 	what := "the JavaScript dialog"
 	chooser := jd.kind == fileChooserKind
 	color := jd.kind == colorChooserKind
@@ -1183,6 +1210,9 @@ func jsDialogKeyLocked(a *announcer, jd *jsDialog, k key, repeats int) (msg stri
 	what := dialogWhat(jd)
 	if cmd := reportCommandOf(k); cmd != reportNone {
 		return jsDialogReport(a, jd, cmd, repeats), false, false
+	}
+	if jd.kind == printPreviewKind {
+		return printPreviewKeyLocked(a, jd, k) // see printpreview.go
 	}
 	if jd.kind == fileChooserKind && jd.focus == jsMessageOK {
 		return fileChooserKeyLocked(a, jd, k)
@@ -1530,6 +1560,9 @@ func closeJSDialog(b *Browser, jd *jsDialog, accept bool) error {
 	}
 	if jd.kind == colorChooserKind {
 		return closeColorChooser(b, jd, accept) // see colorchooser.go
+	}
+	if jd.kind == printPreviewKind {
+		return closePrintPreview(b, jd) // see printpreview.go
 	}
 	a := b.announcer
 	g := a.gate

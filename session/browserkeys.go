@@ -21,7 +21,8 @@ import (
 // pressed and released alone and F10 (IDC_FOCUS_MENU_BAR: the app menu
 // button, "Chrome"), Alt+F and Alt+E (IDC_SHOW_APP_MENU: the "Customize and
 // control Google Chrome" menu) and Shift+Alt+T (IDC_FOCUS_TOOLBAR: the
-// toolbar's first button), see chromeui.go. These are Windows keys: Option+
+// toolbar's first button), see chromeui.go; and Control+P (IDC_PRINT: its
+// print preview, see printpreview.go). These are Windows keys: Option+
 // is the Mac's Option, never one of them (Option+F types "ƒ" as before), and
 // on a Mac Chrome has a menu bar instead, which VoiceOver reaches with VO+M
 // (vomenubar.go); VoiceOver hears nothing of the toolbar or the app menu.
@@ -121,6 +122,7 @@ const (
 	cmdFocusToolbar                                 // IDC_FOCUS_TOOLBAR: Shift+Alt+T
 	cmdFocusInactivePopup                           // IDC_FOCUS_INACTIVE_POPUP_FOR_ACCESSIBILITY: the Mac's Command+Shift+Option+A
 	cmdCloseWindow                                  // Alt+F4: Windows closes Chrome's window (WM_CLOSE), not simulated
+	cmdPrint                                        // IDC_PRINT: Control+P, Chrome's print preview (printpreview.go)
 )
 
 // browserKeyCmd is what a browser key does: its command, and for
@@ -160,11 +162,12 @@ func (c browserKeyCmd) reserved() bool {
 // Shift+F6 (the next / previous pane: the address bar or the page),
 // Control+T (a new tab), Control+Shift+T (reopen the last closed tab),
 // Alt+Home (the home page), Control+N and Control+Shift+N (a new window, an
-// Incognito one); Control+F (the find bar), F3 and Control+G (its next
-// match), Shift+F3 and Control+Shift+G (its previous match), the
-// Applications key (Shift too) and Shift+F10 (the context menu); Alt
-// pressed alone and F10 (the app menu button), Alt+F and Alt+E (the app
-// menu) and Shift+Alt+T (the toolbar), Windows' keys (see the file comment);
+// Incognito one); Control+P (the print preview); Control+F (the find bar),
+// F3 and Control+G (its next match), Shift+F3 and Control+Shift+G (its
+// previous match), the Applications key (Shift too) and Shift+F10 (the
+// context menu); Alt pressed alone and F10 (the app menu button), Alt+F and
+// Alt+E (the app menu) and Shift+Alt+T (the toolbar), Windows' keys (see the
+// file comment);
 // and Alt+F4, Windows' close key, which would close Chrome's window: that
 // isn't simulated, and the page never gets the key (reserved: Windows
 // takes it as WM_CLOSE, while NVDA's and Chrome's dialogs close on it
@@ -261,6 +264,8 @@ func browserKey(s string) (browserKeyCmd, bool) {
 			return browserKeyCmd{cmd: cmdFind}, true
 		case "g", "keyg":
 			return browserKeyCmd{cmd: cmdFindNext}, true
+		case "p", "keyp":
+			return browserKeyCmd{cmd: cmdPrint}, true
 		case "f5":
 			return browserKeyCmd{cmd: cmdReloadIgnoreCache}, true
 		case "tab", "pagedown":
@@ -486,6 +491,8 @@ func (c browserKeyCmd) verb() string {
 		return "focus its toolbar"
 	case cmdFocusInactivePopup:
 		return "focus an inactive bubble"
+	case cmdPrint:
+		return "open its print preview"
 	}
 	return "act"
 }
@@ -564,6 +571,8 @@ func runBrowserCommand(b *Browser, c browserKeyCmd) (string, error) {
 		return toolbarCommand(b, c), nil // its toolbar (chromeui.go)
 	case cmdShowAppMenu:
 		return openAppMenu(b, "Alt+F or Alt+E")
+	case cmdPrint:
+		return requestPrintPreview(b), nil // its print preview, once the action is done (printpreview.go)
 	case cmdFocusInactivePopup:
 		// The page has had the key (pressBrowserKey; Chrome runs this in
 		// postPerformKeyEquivalent, after the renderer) and didn't cancel

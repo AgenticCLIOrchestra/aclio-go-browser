@@ -104,6 +104,17 @@ func Perform(b *Browser, actions []action.Action) []action.Performed {
 				result = msg
 			}
 		}
+		// So is Chrome's print preview, asked for by the page's
+		// window.print() or by Control+P (see printpreview.go).
+		if err == nil {
+			if msg := printPreviewOpened(b); msg != nil {
+				if result != nil && *result != "" {
+					joined := *result + " " + *msg
+					msg = &joined
+				}
+				result = msg
+			}
+		}
 		// A permission prompt the action opened has Chrome's keys now: say so
 		// (see notifications.go).
 		if err == nil {

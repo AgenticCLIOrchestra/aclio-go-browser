@@ -592,6 +592,19 @@ are Windows keys: VoiceOver says nothing of the toolbar or the menu, and on a
 Mac write Option+F (or Option alone) for the Option key, which types "ƒ" in
 a field as before.
 
+A page's print button (one calling window.print()), or Control+P (NVDA
+passes it to Chrome in browse mode as in focus mode; the page can cancel
+it), opens Chrome's print preview, a modal dialog over the tab: NVDA says
+"Print", "dialog", then "Print", "button", where focus starts, and the
+result says the print preview opened. Every key goes to it until it closes,
+and actions on the page fail meanwhile. Tab and Shift+Tab go round its
+Destination combo box, Print and Cancel ("Destination", "combo box", the
+printer, "collapsed"); its other settings and the preview aren't simulated.
+Enter or Space on Print or Cancel, or Escape, closes it, and NVDA reads
+focus coming back to the document. Printing itself isn't simulated: Print
+prints nothing. NVDA+T, NVDA+B and object navigation work in it as in other
+dialogs. This is Chrome's Windows dialog: VoiceOver says nothing of it.
+
 On a Mac Chrome has a menu bar instead: VO+M moves VoiceOver to it, on the
 Apple menu ("menu bar", "Apple", "menu bar item"). ArrowLeft / ArrowRight
 move across the menus (Apple, Chrome, File, Edit, View, History, Bookmarks,
