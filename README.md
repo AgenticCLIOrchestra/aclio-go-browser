@@ -569,8 +569,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   [interaction commands](https://support.apple.com/guide/voiceover/cpvokys07/mac); "Group items within" web tables is
   off by default, so VoiceOver "automatically interact[s] with a table and read[s] its contents, cell by cell"):
   coming to a group they say it ("list", "2 items"), the next press goes on into its first item ("Apples", "1 of
-  2"), and after its last item on past the group (a list stopping on "end of list" first: see Grouping behavior
-  below). A landmark (a banner, complementary, content information, main,
+  2"), and after its last item on past the group (a list stopping on "end of list" first, a table walked cell by
+  cell on "end of table": see Grouping behavior below). A landmark (a banner, complementary, content information, main,
   navigation or search, and a form or region only with a name: a named `<section>`, not an unnamed one) is read
   through: coming to it they say its name and role ("Primary", "navigation"), its hint has VoiceOver already in it
   ("You are currently in a navigation.", no instruction to enter it), and after its last item they stop on its end,
@@ -666,9 +666,19 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     list" (and "end of description list" for a `<dl>`) with VO+Right, the reverse with VO+Left. Not recorded with
     Chrome: medium confidence that Chrome gets the stop (VoiceOver builds the landmark's, measured with Chrome, from
     the accessibility tree), medium-high for the words "end of list", low for "definition list" (Chrome's role
-    description; Safari says "description list"). A one-item list has none (not measured), nor have tables, list
-    boxes, menus and trees; navigating by grouping items keeps its own "end of list" inside a list it interacts
-    with. "bookend groups"
+    description; Safari says "description list"). A table walked cell by cell (a `<table>`, `role="table"`, and a
+    grid or tree grid walked as a table; not Chromium's layout tables, a group to VoiceOver, nor a table grouped as
+    one item by "Group items within" web tables or a Grouping behavior other than Standard) gets the same stop after
+    its last cell, "end of table", never with its name, innermost first with list and landmark ends ("end of table",
+    then the landmark's end for a table ending a `<main>`), with the same rules for VO+ArrowLeft,
+    VO+Shift+ArrowRight / VO+Shift+ArrowLeft, focus, hints, the pointer and VO+A. VoiceOver with Safari said "end of
+    table" after a web table's last cell with VO+Right, with the hint "You are currently on a table, inside of web
+    content." (vocaro/EPUBLib's harness logs, now gone), and a VoiceOver user with Chrome heard it
+    ([AppleVis](https://www.applevis.com/comment/165131)): medium-low confidence that Chrome gets the stop (the real
+    VoiceOver and Chrome recording of a table, `TestE2EVoiceOverCursorCaptionedTable`, never leaves it), medium for
+    the words (`voWords["tableStopEnd"]`). Interacting with a table (VO+Shift+ArrowDown) keeps its boundary sound at
+    its edge. A one-item list has none (not measured), nor have list boxes, menus and trees;
+    navigating by grouping items keeps its own "end of list" inside a list it interacts with. "bookend groups"
     ("VoiceOver marks where an area or group starts and ends"), "announce groups" ("announces when you enter or leave
     an area or group") and "ignore groups" ("doesn't identify or announce areas or groups") never stop on a group:
     VO+ArrowRight / VO+ArrowLeft (and VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+Home / VO+End) go straight to its
@@ -1085,7 +1095,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   cursor stops in a blank column, said as any empty cell is ("column 2 of 3"), and at Medium or Low it passes over it
   (`voSkipBlankColumns`). Medium-low confidence: Apple doesn't say whether "table" is its own entry in Additional
   options. A table walked into with VO+ArrowRight
-  (VoiceOver entering the page's groups on its own) is walked on through, cell by cell, and out after its last cell:
+  (VoiceOver entering the page's groups on its own) is walked on through, cell by cell, then stops on "end of table"
+  after its last cell (a stop of its own, without the table's name; see Grouping behavior) and goes out from there:
   VO+ArrowRight goes from the table straight to its first cell, a `<caption>` the table is named from (it is the
   table's name) and the rows (`<tr>`, `role="row"` of a table or grid, not a focusable row or a tree grid's) being
   no stops. VO+Home / VO+End go to the table's first / last cell, VO+Command+Y /

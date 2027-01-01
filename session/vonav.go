@@ -50,8 +50,18 @@ import (
 //     tree, measured with Chrome), medium-high for the words "end of list",
 //     low for "definition list" (Chrome's role description; Safari's is
 //     "description list"). A one-item list keeps no end stop (not
-//     measured); tables, list boxes, menus and trees have none. Leaving
-//     any other group says nothing. Bookend, Announce and
+//     measured). A table walked cell by cell (role table, and a grid or
+//     treegrid walked as one: voTableEndNode; not Chromium's layout tables,
+//     a group to VoiceOver, nor a table grouped as one item) gets the same
+//     stop after its last cell, "end of table", without its name, nested
+//     with list and landmark ends innermost first: VoiceOver with Safari
+//     said "end of table" after a web table's last cell with VO-Right
+//     (vocaro/EPUBLib's harness logs, issue 486 and PR 498, now gone), and
+//     a VoiceOver user with Chrome heard "end of table" (AppleVis).
+//     Medium-low confidence that Chrome gets the stop (the real VoiceOver
+//     and Chrome recording of a table, TestE2EVoiceOverCursorCaptionedTable,
+//     never leaves it), medium for the words. List boxes, menus and trees
+//     have none. Leaving any other group says nothing. Bookend, Announce and
 //     Ignore groups step over no group (voFlatGroup): VO-Right / VO-Left go
 //     straight to its items, Bookend saying "<role>" as the cursor enters a
 //     group and "end of <role>" as it leaves it, Announce "<role>" and "out
@@ -243,8 +253,8 @@ func voFlatGroupsOf(t *voTree, n int) []int {
 }
 
 // voWalkStop is a place VO-Right / VO-Left stop at: item n, or with end set
-// the end of group n, a landmark ("end of <name> <role>") or a list ("end of
-// list").
+// the end of group n, a landmark ("end of <name> <role>"), a list ("end of
+// list") or a table ("end of table").
 type voWalkStop struct {
 	n   int
 	end bool
@@ -274,16 +284,30 @@ func voListEndNode(t *voTree, n int) bool {
 	return (nd.role == "list" || nd.role == "DescriptionList") && !nd.ignored && voListItemCount(t, n) > 1
 }
 
+// voTableEndNode reports whether node n of t is a table VoiceOver marks the
+// end of with Grouping behavior Standard in DOM order: role table, grid or
+// treegrid (tableRoles; Chromium's LayoutTable is a group to VoiceOver and
+// isn't one). voWalkStops gives it an end only when its cells are walked,
+// not when it is grouped as one item. Navigating by grouping items
+// (t.grouping) gives none, as for lists.
+func voTableEndNode(t *voTree, n int) bool {
+	if n < 0 || t.grouping {
+		return false
+	}
+	nd := t.nodes[n]
+	return slices.Contains(tableRoles, nd.role) && !nd.ignored
+}
+
 // voGroupEndNode reports whether node n of t is a group VO-Right / VO-Left
 // stop on the end of with Grouping behavior Standard: a landmark
-// (voLandmarkNode) or a list (voListEndNode).
+// (voLandmarkNode), a list (voListEndNode) or a table (voTableEndNode).
 func voGroupEndNode(t *voTree, n int) bool {
-	return voLandmarkNode(t, n) || voListEndNode(t, n)
+	return voLandmarkNode(t, n) || voListEndNode(t, n) || voTableEndNode(t, n)
 }
 
 // voWalkStops are the stops VO-Right / VO-Left go through, all being the
 // items they walk in reading order: each item and, with Grouping behavior
-// Standard, after the last item inside a landmark or a list
+// Standard, after the last item inside a landmark, a list or a table
 // (voGroupEndNode) that is itself one of all, the end of that group,
 // innermost first. With any other setting it is each item alone.
 func voWalkStops(t *voTree, all []int) []voWalkStop {
@@ -308,8 +332,8 @@ func voWalkStops(t *voTree, all []int) []voWalkStop {
 	return out
 }
 
-// voOnGroupEnd reports whether cur is on the end of a landmark or a list
-// (the group its item, voWalkStops' end stop), not on the group itself.
+// voOnGroupEnd reports whether cur is on the end of a landmark, a list or a
+// table (the group its item, voWalkStops' end stop), not on the group itself.
 func voOnGroupEnd(cur *voCursor) bool {
 	return cur.endOf != "" && cur.endOf == cur.item
 }
@@ -318,8 +342,12 @@ func voOnGroupEnd(cur *voCursor) bool {
 // landmark "end of <name> <role>" ("end of Primary navigation"; "end of
 // navigation" unnamed); for a list "end of list", for a <dl> "end of
 // definition list" (the role word the simulation gives a <dl>: preset's
-// voChromeRoleWords), never with the list's name.
+// voChromeRoleWords), never with the list's name; for a table (a grid or
+// treegrid too) "end of table", never with its name.
 func voGroupEndWords(a *announcer, t *voTree, n int) string {
+	if voTableEndNode(t, n) {
+		return voWords["tableStopEnd"]
+	}
 	if !voLandmarkNode(t, n) {
 		word := "list"
 		if t.nodes[n].role == "DescriptionList" {
@@ -331,8 +359,9 @@ func voGroupEndWords(a *announcer, t *voTree, n int) string {
 	return fmt.Sprintf(voWords["landmarkEnd"], words)
 }
 
-// voSayGroupEnd puts cur on the end of group n of t (a landmark or a list)
-// and says it, with Mouse pointer Follows taking the pointer to the group.
+// voSayGroupEnd puts cur on the end of group n of t (a landmark, a list or a
+// table) and says it, with Mouse pointer Follows taking the pointer to the
+// group.
 // Focus stays where it is, and the end has no hint or help tag (VO+Shift+N
 // and VO+Shift+H say nothing there, see voHintKey).
 func voSayGroupEnd(a *announcer, cur *voCursor, t *voTree, n int) error {

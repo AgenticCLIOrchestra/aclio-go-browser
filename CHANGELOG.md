@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.466.0] - 2027-01-01
+
+### Added
+- VoiceOver: "end of table". With Navigate webpages by DOM order and Grouping behavior Standard (the defaults), VO+ArrowRight walking through a table cell by cell now stops once more after its last cell, on "end of table", before the next item outside it; VO+ArrowLeft from that item lands on it first, then on the last cell. Before, the walk went straight from the last cell to the following paragraph, which a blind user takes as more of the last row. It is the landmark and list end stop: focus stays where it is, VO+Shift+ArrowRight / VO+Shift+ArrowLeft step over the table with it, it has no hint or help tag, VO+A doesn't speak it, Mouse pointer "Follows" moves the pointer to the table, and it nests innermost first with list and landmark ends ("end of table", then the landmark's end for a table ending a `<main>`). It applies to a `<table>`, `role="table"`, and a grid or tree grid walked as a table, never with the table's name; not to Chromium's layout tables, nor to a table grouped as one item ("Group items within" web tables, a Grouping behavior other than Standard), nor to navigating by grouping items. Interacting with a table (VO+Shift+ArrowDown) keeps its boundary sound at the edge.
+- Evidence: VoiceOver with Safari said "end of table" after a web table's last cell with VO+Right (vocaro/EPUBLib's harness logs, issue 486 and PR 498, both now 404), a VoiceOver user with Chrome reported "end of table" (AppleVis), and Apple documents the list's end (vo2711). Medium-low confidence that Chrome gets the stop (the real VoiceOver and Chrome recording, `TestE2EVoiceOverCursorCaptionedTable`, never leaves the table), medium for the words.
+- Unchanged: NVDA's feed (VO keys never reach it).
+- Code: `voTableEndNode` in `session/vonav.go`, now one of `voGroupEndNode`'s groups; `voGroupEndWords` says the new `voWords["tableStopEnd"]`, "end of table". The cursor-state text names the table's end stop, on the table and on its end.
+- Docs: `session/vonav.go`'s file comment, and the README's VoiceOver cursor, Grouping behavior and Tables paragraphs.
+- Tests: the new `TestVoWalkStopsTables` (table, a table ending a list, a grid ending a `<main>`, a tree grid, a layout table, a grouped table); `TestVoWalkStopsLists` now expects its table's end; `TestE2EVoiceOverCursorWalksThroughTable` expects "end of table" after the last cell and before it on VO+ArrowLeft, and checks NVDA's feed stays empty.
+
 ## [0.465.1] - 2027-01-01
 
 ### Changed
@@ -6691,6 +6701,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.466.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.465.1...v0.466.0
 [0.465.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.465.0...v0.465.1
 [0.465.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.464.0...v0.465.0
 [0.464.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.463.1...v0.464.0
