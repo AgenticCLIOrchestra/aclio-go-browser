@@ -99,14 +99,14 @@ func TestE2EVoiceOverBrailleOutput(t *testing.T) {
 			t.Errorf("%s: braille %q, want %q", key, braille, wantBraille)
 		}
 	}
-	const items = "Home link OK btn News link"
+	const items = "Home lnk OK btn News lnk"
 	browseStep(t, off, press("VO+Home"))
 	browseStep(t, on, press("VO+Home"))
 	// The three items share a line: each shown with the others, dots 7 and
 	// 8 under the cursor's.
-	step("VO+ArrowRight", []string{"Home", "link"}, []string{items + brailleDots(0, 9)})
-	step("VO+ArrowRight", []string{"Okay", "button"}, []string{items + brailleDots(10, 16)})
-	step("VO+ArrowRight", []string{"News", "link"}, []string{items + brailleDots(17, 26)})
+	step("VO+ArrowRight", []string{"Home", "link"}, []string{items + brailleDots(0, 8)})
+	step("VO+ArrowRight", []string{"Okay", "button"}, []string{items + brailleDots(9, 15)})
+	step("VO+ArrowRight", []string{"News", "link"}, []string{items + brailleDots(16, 24)})
 	// The paragraph is alone on its lines; its first window ends before
 	// the word that doesn't fit.
 	long := "The quick brown fox jumps over the lazy "
@@ -126,10 +126,10 @@ func TestE2EVoiceOverBrailleOutput(t *testing.T) {
 		}
 	}
 	pan("k+Space", "panned to cells 41-67 of the line's 67", []string{"dog and then runs far away." + brailleDots(0, 27)})
-	pan("k+Space", "panned on to the next line, cells 1-12 of the line's 12", []string{"Plain button"})
+	pan("k+Space", "panned on to the next line, cells 1-9 of the line's 9", []string{"Plain btn"})
 	pan("d+Space", "panned on to the previous line, cells 41-67", []string{"dog and then runs far away." + brailleDots(0, 27)})
 	pan("d+Space", "panned to cells 1-40", []string{long + brailleDots(0, 40)})
-	pan("d+Space", "panned on to the previous line, cells 1-26 of the line's 26", []string{items})
+	pan("d+Space", "panned on to the previous line, cells 1-24 of the line's 24", []string{items})
 	if _, _, _, _, results := brailleStep(t, off, press("k+Space")); len(results) != 1 || !strings.Contains(results[0], "there is no braille display to pan here") {
 		t.Errorf("k+Space with the display off: results %q", results)
 	}
@@ -137,7 +137,7 @@ func TestE2EVoiceOverBrailleOutput(t *testing.T) {
 		browseStep(t, b, press("VO+Y"))
 	}
 	// The cursor stayed on the paragraph: VO+ArrowRight goes on to Plain.
-	step("VO+ArrowRight", []string{"Plain", "button"}, []string{"Plain button" + brailleDots(0, 12)})
+	step("VO+ArrowRight", []string{"Plain", "button"}, []string{"Plain btn" + brailleDots(0, 9)})
 
 	// Focus landing on the button: VoiceOver's braille has the braille
 	// label, with its neighbours; NVDA says the name, never the label.
@@ -145,7 +145,7 @@ func TestE2EVoiceOverBrailleOutput(t *testing.T) {
 		do(t, b, js(`document.querySelector('a').focus()`))
 		TakeAnnouncements(b)
 	}
-	if vo, braille, _ := both(press("Tab")); !slices.Contains(vo, "Okay") || !reflect.DeepEqual(braille, []string{items + brailleDots(10, 16)}) {
+	if vo, braille, _ := both(press("Tab")); !slices.Contains(vo, "Okay") || !reflect.DeepEqual(braille, []string{items + brailleDots(9, 15)}) {
 		t.Errorf("Tab: VoiceOver %q, braille %q", vo, braille)
 	}
 	// Focus entering the group: its braille role description stands for
@@ -178,14 +178,14 @@ func TestE2EVoiceOverBrailleFocusWording(t *testing.T) {
 		document.querySelector('a').focus()`))
 	TakeAnnouncements(b)
 	_, _, _, braille, _ := brailleStep(t, b, press("Tab"), press("Tab"))
-	want := "L0 link L1 link L2 link L3 link" + brailleDots(16, 23)
+	want := "L0 lnk L1 lnk L2 lnk L3 lnk" + brailleDots(14, 20)
 	if len(braille) != 2 || braille[1] != want {
 		t.Errorf("Tab to L2: braille %q, want the second %q", braille, want)
 	}
 	do(t, b, js(`document.querySelectorAll('button')[0].focus()`))
 	TakeAnnouncements(b)
 	_, _, _, braille, _ = brailleStep(t, b, js(`document.querySelectorAll('button')[1].focus()`))
-	if len(braille) != 1 || braille[0] != "Sort by group Name button Date button"+brailleDots(26, 37) {
+	if len(braille) != 1 || braille[0] != "Sort by group Name btn Date btn"+brailleDots(23, 31) {
 		t.Errorf("focus on Date: braille %q, want the group once, the cursor on Date button", braille)
 	}
 }

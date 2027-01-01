@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.461.0] - 2027-01-01
+
+### Changed
+- VoiceOver braille (`Preset.VoiceOverBraille`) now abbreviates the role word, after the item's text: "btn" for "button", "lnk" for "link", "vlnk" for a visited link (its "visited" part left out), "ed" for "edit text", "sch" for "search text field", and "N hd" for "heading level N". So the README's example line is now "Home lnk OK btn News lnk", and items read "Submit btn", "Email ed" and "Welcome 1 hd". The abbreviations are in `voBrailleTable` (`preset/voiceover_braille.go`), and `VoiceOverBrailleSubstitutions` uses them for the role word only.
+- Source: VoiceOver users on the AppleVis forum, "Learning braille with tech" (https://www.applevis.com/forum/braille-apple-products/learning-braille-tech?page=1), read through search summaries only. Apple documents none of it, so confidence is low to medium.
+- Other role words stay spelled out as unknown: a heading without a level, "secure edit text", "email", "telephone", "url" and "text entry area". So do an author's `aria-roledescription`, every other part, and the "actions available" / "dropdown available" that the same users report.
+- `aria-brailleroledescription` still replaces the role word. It is now shown exactly as written, as Chromium hands it over as AXBrailleRoleDescription; before, it was lowercased like a spoken role description.
+- VoiceOver speech is unchanged, and NVDA's braille (`Preset.NVDABraille`) keeps its own table.
+- Tests: `TestVoiceOverBrailleSubstitutionsAbbreviations` (new) and `TestVoiceOverBrailleSubstitutions`. `TestE2EVoiceOverBrailleOutput` and `TestE2EVoiceOverBrailleFocusWording` now expect the abbreviated lines.
+
 ## [0.460.0] - 2026-12-31
 
 ### Added
@@ -6571,6 +6581,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.461.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.460.0...v0.461.0
 [0.460.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.459.0...v0.460.0
 [0.459.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.458.0...v0.459.0
 [0.458.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.457.4...v0.458.0
