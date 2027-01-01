@@ -1329,12 +1329,13 @@ Chrome's window on the page: that isn't simulated (the result says so, and nothi
 for it, as Windows takes it (`WM_CLOSE`); in input help it is only named ("alt plus f 4"). In a window that isn't the
 page it closes that window as Escape or Cancel does there, with the same outcome and speech: NVDA's own windows (a wx
 dialog's close handler is its Cancel / escape button, a message box's its fallback action; the screen curtain's warning
-has none and stays, as on Escape), the JavaScript dialogs, the Open and Color dialogs and Chrome's permission prompt (not Chrome's print preview, where it isn't simulated)
-(views dialogs and Windows' common dialogs close cancelled), NVDA then speaking the focus coming back; VoiceOver, where
-it reads such a window, hears what it hears after Escape, the page's focus again. The Mac's Option+F4 is no such key. What the screen readers say is what they say for the same change
-by other means: a back, forward or reload is a page load (NVDA's say all or "<title> document", the mode's sound, the
-cursor kept per address; VoiceOver's "<title>", "web content" while NVDA is in focus mode), and a tab key is
-`tabSwitch` / `tabClose` (`switchTab` / `closeTab`). As in Chrome, a page's keydown handler can cancel the keys Chrome
+has none and stays, as on Escape), the JavaScript dialogs, the Open and Color dialogs and Chrome's permission prompt
+(not Chrome's print preview, where it isn't simulated) (views dialogs and Windows' common dialogs close cancelled),
+NVDA then speaking the focus coming back; VoiceOver, where it reads such a window, hears what it hears after Escape,
+the page's focus again. The Mac's Option+F4 is no such key. What the screen readers say is what they say for the same
+change by other means: a back, forward or reload is a page load (NVDA's say all or "<title> document", the mode's
+sound, the cursor kept per address; VoiceOver's "<title>", "web content" while NVDA is in focus mode), and a tab key
+is `tabSwitch` / `tabClose` (`switchTab` / `closeTab`). As in Chrome, a page's keydown handler can cancel the keys Chrome
 doesn't reserve (back, forward, the reloads, Control+1 … 9: the key reaches the page first, and Chrome acts only if
 `preventDefault` wasn't called), but never the reserved ones (Control+Tab, Control+Shift+Tab, Control+PageDown,
 Control+PageUp, Control+W, Control+F4: `IsReservedCommandOrKey`'s `kReservedCommandIds`), which don't reach the page. In input help

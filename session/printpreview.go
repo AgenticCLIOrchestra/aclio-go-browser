@@ -216,6 +216,7 @@ func printPreviewOpened(b *Browser) *string {
 func openPrintPreview(a *announcer) *jsDialog {
 	jd := &jsDialog{kind: printPreviewKind, title: printPreviewWords.title, focus: jsOK}
 	a.nvda.jsDialog = jd
+	a.hint = nil // VoiceOver's pending hint is for the page, frozen now
 	sayJSDialogControl(a, jd)
 	return jd
 }

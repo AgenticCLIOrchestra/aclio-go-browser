@@ -162,11 +162,12 @@ func (c browserKeyCmd) reserved() bool {
 // Shift+F6 (the next / previous pane: the address bar or the page),
 // Control+T (a new tab), Control+Shift+T (reopen the last closed tab),
 // Alt+Home (the home page), Control+N and Control+Shift+N (a new window, an
-// Incognito one); Control+P (the print preview); Control+F (the find bar), F3 and Control+G (its next
-// match), Shift+F3 and Control+Shift+G (its previous match), the
-// Applications key (Shift too) and Shift+F10 (the context menu); Alt
-// pressed alone and F10 (the app menu button), Alt+F and Alt+E (the app
-// menu) and Shift+Alt+T (the toolbar), Windows' keys (see the file comment);
+// Incognito one); Control+P (the print preview); Control+F (the find bar),
+// F3 and Control+G (its next match), Shift+F3 and Control+Shift+G (its
+// previous match), the Applications key (Shift too) and Shift+F10 (the
+// context menu); Alt pressed alone and F10 (the app menu button), Alt+F and
+// Alt+E (the app menu) and Shift+Alt+T (the toolbar), Windows' keys (see the
+// file comment);
 // and Alt+F4, Windows' close key, which would close Chrome's window: that
 // isn't simulated, and the page never gets the key (reserved: Windows
 // takes it as WM_CLOSE, while NVDA's and Chrome's dialogs close on it

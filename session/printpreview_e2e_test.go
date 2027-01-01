@@ -121,4 +121,9 @@ func TestE2EPrintDialog(t *testing.T) {
 	if dialogOpen(gateOf(b)) || len(nvda) != 0 || len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "cancelled") {
 		t.Errorf("Control+P cancelled: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
 	}
+
+	// A click opens it too; VoiceOver's hint for the frozen page is dropped.
+	open("click on Print invoice", click("#p"))
+	browseStep(t, b, press("Escape"))
+	closed("Escape")
 }
