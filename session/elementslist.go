@@ -657,6 +657,7 @@ func closeElementsList(a *announcer, buf *vbuf, d *elementsList, button listCont
 // (sayRootEnteredNVDA), then the page's containers, then the focus.
 func returnToDocument(a *announcer, buf *vbuf) {
 	st := a.nvda
+	clearTabOff(st) // focus is back in the document: the next Tab is an ordinary move
 	held, wasHeld := releaseBackgroundFocus(st)
 	movedAway := wasHeld && backgroundFocusMoved(held, a.last)
 	// Chrome has the focus again: its trigger exits and enters anew, the
@@ -718,6 +719,14 @@ func returnToDocument(a *announcer, buf *vbuf) {
 			}
 		}()
 	}
+	sayDocumentLine(a, buf)
+}
+
+// sayDocumentLine says the document as the tree interceptor gaining focus
+// does (event_treeInterceptor_gainFocus): its title and role, then in focus
+// mode its text, in browse mode the line at the cursor.
+func sayDocumentLine(a *announcer, buf *vbuf) {
+	st := a.nvda
 	var title string
 	_ = evalValue(a, `document.title`, &title)
 	sayNVDA(a, strings.TrimSpace(title), nvdalocale.T(localeOf(a), "", "document"))

@@ -32,6 +32,13 @@ type nvdaState struct {
 	// document is spoken before it as a new focus ancestor
 	// (sayRootEnteredNVDA). announceFocusWith clears it.
 	fromForeground bool
+	// tabbedOff is set once Tab (Shift+Tab) ran off the page's end: NVDA's
+	// focus is Chrome's address bar, spoken by tabOffNVDA though the
+	// simulation keeps focus in the page (st.omnibox unset). tabbedFrom is
+	// the node focus left from. The next focus NVDA hears is focus coming
+	// back into the document from outside (announceFocusWith).
+	tabbedOff  bool
+	tabbedFrom int
 	// exited is set once NVDA has exited (the Exit dialog's OK on Exit,
 	// NVDA+Q with askToExit off), until it is started again: mode is then
 	// sleep, and NVDA says and shows nothing at all (see nvdaexit.go).
@@ -490,7 +497,16 @@ func passThroughDone(st *nvdaState) {
 	st.before = ""
 }
 
+// clearTabOff forgets that Tab left the page (tabOffNVDA): NVDA's focus is in
+// the document again (or elsewhere), so the next Tab is an ordinary move.
+func clearTabOff(st *nvdaState) {
+	if st != nil {
+		st.tabbedOff, st.tabbedFrom = false, 0
+	}
+}
+
 func resetCursor(st *nvdaState) {
+	clearTabOff(st) // another document: focus is in it
 	st.line, st.offset, st.anchor, st.url, st.stack, st.path = 0, 0, 0, "", nil, nil
 	st.sel, st.format, st.browseIndent = nil, formatCache{}, ""
 	st.braille.docFormat = preset.NVDABrailleFormatCache{} // the new document's braille format field cache
@@ -1063,6 +1079,48 @@ func processFromForeground(a *announcer) {
 // which VoiceOver isn't told of.
 func announceFocusWith(a *announcer, fe *preset.FocusedElement, say, sayVO func(*announcer, *preset.FocusedElement)) {
 	st := a.nvda
+	if st != nil && st.tabbedOff {
+		// Back from the address bar Tab left to: the tree interceptor gains
+		// focus again (event_treeInterceptor_gainFocus says the document and
+		// the line at the cursor in browse mode), or the new focus ancestor,
+		// the root document, is replayed first in focus mode
+		// (event_focusEntered). Browse mode says nothing for the control
+		// focus left from (_lastFocusObj == obj, enteringFromOutside).
+		from := st.tabbedFrom
+		st.tabbedOff, st.tabbedFrom, st.fromForeground = false, 0, false
+		if modeOf(st) == action.NVDAModeFocus {
+			inner, entered := say, false
+			say = func(a *announcer, fe *preset.FocusedElement) {
+				if !entered {
+					entered = true
+					sayRootEnteredNVDA(a)
+				}
+				inner(a, fe)
+			}
+		} else if modeOf(st) == action.NVDAModeBrowse && a.cdp != nil {
+			if buf, err := vbufFor(a); err == nil {
+				sayDocumentLine(a, buf)
+				if from != 0 && nvdaNodeID(fe) == from {
+					// NVDA says nothing for the control focus left from:
+					// VoiceOver's speech stays.
+					start := len(a.said)
+					defer func() {
+						kept := a.said[:start]
+						for _, it := range a.said[start:] {
+							if it.NVDA {
+								it.NVDA = false
+								if !it.VoiceOver {
+									continue
+								}
+							}
+							kept = append(kept, it)
+						}
+						a.said = kept
+					}()
+				}
+			}
+		}
+	}
 	if st != nil && st.fromForeground {
 		// Back from another foreground window: landing in focus mode
 		// (pass-through kept, or switched on for a field), browse mode

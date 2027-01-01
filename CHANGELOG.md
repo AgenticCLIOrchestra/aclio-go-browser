@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.463.1] - 2027-01-01
+
+### Fixed
+- NVDA: Tab on the page's last control, or Shift+Tab on its first, now says Chrome's address bar, as Control+L does: "Address and search bar", "edit", "selected <address>". It says this in browse mode and in focus mode alike. Chrome hands focus to its address bar with all of it selected (`ChromeWebContentsViewFocusHelper::TakeFocus` → `FocusManager::AdvanceFocus`). On Windows the toolbar buttons are reached only by Alt+Shift+T or F6. Before, NVDA said "<title> document" in focus mode and nothing in browse mode, which the agent is told means focus was lost, so it invited a false "focus lost" finding.
+  - The new `tabOffNVDA` says it with `sayJSDialogControl` on a throwaway address bar field, as `tabOffVO` builds it. It is recorded as a focus span when batching. The focus event still forgets the control Alt+ArrowDown expanded.
+  - Asleep it says nothing. With one of NVDA's windows in front NVDA hears nothing (`holdBackgroundFocus`).
+  - Unchanged: only the speech is simulated. Focus stays in the page, the simulated address bar doesn't get focus (`st.omnibox` unset) and NVDA's mode stays the same, so the next Tab (Shift+Tab) goes back into the page's first (last) control. Focus lost in any other way (a control removed, hidden or blurred) still says "<title> document". VoiceOver's speech, cursor and key routing don't change.
+  - The next Tab (Shift+Tab) is heard by NVDA as focus coming back from the address bar (`tabbedOff`): in browse mode the document and the line at its cursor, then the control unless focus left from it; in focus mode the root document, then the control. If focus comes back to the document another way first (Control+L then Escape, F6, a reload, a new document, a browser command), that is forgotten (`clearTabOff`) and the next Tab says only the control.
+- Docs: agent/SCREEN_READER.md's "Tab on the page's last control" paragraph and the README's "Tab off the page's end" describe it.
+- Tests: `tabOffPage` (`TestE2EFocusLostTabOffEnd`, `TestE2EFocusLostTabOffEndFieldset`, `TestE2EFocusLostShiftTabOffStart`) now expects NVDA's address bar speech in both modes; `TestE2EFocusLostTabOffThenReturnOtherWay` covers Control+L/Escape, F6 and F5 before the next Tab.
+
 ## [0.463.0] - 2027-01-01
 
 ### Added
@@ -6647,6 +6658,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.463.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.463.0...v0.463.1
 [0.463.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.4...v0.463.0
 [0.462.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.3...v0.462.4
 [0.462.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.462.2...v0.462.3

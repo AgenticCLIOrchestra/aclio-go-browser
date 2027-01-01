@@ -118,6 +118,7 @@ func focusOmnibox(b *Browser, verb string) string {
 	a, unlock := omniboxLock(b)
 	defer unlock()
 	st := a.nvda
+	clearTabOff(st)
 	text := omniboxText(b.active.URL())
 	if ob := st.omnibox; ob != nil {
 		jd := ob.field
@@ -144,6 +145,9 @@ func focusOmnibox(b *Browser, verb string) string {
 func leaveOmnibox(b *Browser, speak bool) {
 	closeChromeUI(b)
 	if !omniboxFocused(b) {
+		a, unlock := omniboxLock(b)
+		clearTabOff(a.nvda) // a browser command takes focus to the page or another tab
+		unlock()
 		return
 	}
 	a, unlock := omniboxLock(b)
@@ -156,6 +160,7 @@ func leaveOmnibox(b *Browser, speak bool) {
 // JavaScript dialog closes (voDescribeFocus).
 func leaveOmniboxLocked(a *announcer, speak bool) {
 	st := a.nvda
+	clearTabOff(st)
 	st.omnibox = nil
 	st.toolbar = nil   // the toolbar's pane focus, if it was focused from there (chromeui.go)
 	st.typedWord = nil // focus moved: the word being typed is forgotten
