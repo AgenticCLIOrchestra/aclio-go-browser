@@ -364,13 +364,12 @@ func TestE2EFocusLostTabOffThenReturnOtherWay(t *testing.T) {
 	page := `<!doctype html><html lang="en"><head><title>Tab back</title></head><body><h1>Top</h1><button>A</button><p>Mid</p><button>B</button></body></html>`
 	for _, mode := range []action.NVDAMode{action.NVDAModeBrowse, action.NVDAModeFocus} {
 		for _, c := range []struct {
-			name  string
-			keys  []string
-			wantB bool
+			name string
+			keys []string
 		}{
-			{"Control+L, Escape, Escape", []string{"Control+L", "Escape", "Escape"}, false},
-			{"F6, F6", []string{"F6", "F6"}, false},
-			{"F5", []string{"F5"}, false},
+			{"Control+L, Escape, Escape", []string{"Control+L", "Escape", "Escape"}},
+			{"F6, F6", []string{"F6", "F6"}},
+			{"F5", []string{"F5"}},
 		} {
 			b := openAnnouncing(t, pageServer(t, page), "/")
 			browseStep(t, b, press("Tab"))

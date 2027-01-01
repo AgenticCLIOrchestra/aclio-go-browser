@@ -115,10 +115,10 @@ func omniboxLock(b *Browser) (*announcer, func()) {
 // selection change.
 func focusOmnibox(b *Browser, verb string) string {
 	closeChromeUI(b) // the find bar or the context menu: focus moves on (see chromeui.go)
-	clearTabOff(b.nvda)
 	a, unlock := omniboxLock(b)
 	defer unlock()
 	st := a.nvda
+	clearTabOff(st)
 	text := omniboxText(b.active.URL())
 	if ob := st.omnibox; ob != nil {
 		jd := ob.field
@@ -144,8 +144,10 @@ func focusOmnibox(b *Browser, verb string) string {
 // find bar and context menu close silently too (see chromeui.go).
 func leaveOmnibox(b *Browser, speak bool) {
 	closeChromeUI(b)
-	clearTabOff(b.nvda) // a browser command takes focus to the page or another tab
 	if !omniboxFocused(b) {
+		a, unlock := omniboxLock(b)
+		clearTabOff(a.nvda) // a browser command takes focus to the page or another tab
+		unlock()
 		return
 	}
 	a, unlock := omniboxLock(b)
