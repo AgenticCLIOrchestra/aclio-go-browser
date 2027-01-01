@@ -639,7 +639,7 @@ func mouseToNavigator(a *announcer) (string, error) {
 		}
 	}
 	if len(r) != 4 {
-		sayNVDA(a, tr(a, "Object has no location"))
+		messageNVDA(a, tr(a, "Object has no location"))
 		return "NVDA found no location to move the mouse pointer to.", nil
 	}
 	// The review position's start (pointAtStart), just inside its top left.
@@ -661,7 +661,7 @@ func mouseToNavigator(a *announcer) (string, error) {
 // and speaks it (NVDA+Numpad Star, moveNavigatorObjectToMouse).
 func navigatorToMouse(a *announcer) (string, error) {
 	st := a.nvda
-	sayNVDA(a, tr(a, "Move navigator object to mouse"))
+	messageNVDA(a, tr(a, "Move navigator object to mouse"))
 	m, err := mouseChunk(a, st.mouseX, st.mouseY)
 	if err != nil || m.buf == nil {
 		return "NVDA found no object under the mouse pointer.", err
@@ -803,28 +803,28 @@ func mouseButtonKey(a *announcer, k key) (bool, string, error) {
 		msg, err := navigatorToMouse(a)
 		return true, msg, err
 	case gestureID(parseKey("numpadDivide")):
-		sayNVDA(a, nvdalocale.T(loc, "", "Left click"))
+		messageNVDA(a, nvdalocale.T(loc, "", "Left click"))
 		return true, "NVDA clicked the left mouse button where the pointer is.", mouse.Click(st.mouseX, st.mouseY)
 	case gestureID(parseKey("numpadMultiply")):
-		sayNVDA(a, nvdalocale.T(loc, "", "Right click"))
+		messageNVDA(a, nvdalocale.T(loc, "", "Right click"))
 		return true, "NVDA clicked the right mouse button where the pointer is.",
 			mouse.Click(st.mouseX, st.mouseY, playwright.MouseClickOptions{Button: playwright.MouseButtonRight})
 	case gestureID(parseKey("shift+numpadDivide")):
 		st.leftLocked = !st.leftLocked
 		if st.leftLocked {
-			sayNVDA(a, nvdalocale.T(loc, "", "Left mouse button lock"))
+			messageNVDA(a, nvdalocale.T(loc, "", "Left mouse button lock"))
 			return true, "NVDA is holding the left mouse button down.", mouse.Down()
 		}
-		sayNVDA(a, nvdalocale.T(loc, "", "Left mouse button unlock"))
+		messageNVDA(a, nvdalocale.T(loc, "", "Left mouse button unlock"))
 		return true, "NVDA released the left mouse button.", mouse.Up()
 	case gestureID(parseKey("shift+numpadMultiply")):
 		st.rightLocked = !st.rightLocked
 		right := playwright.MouseButtonRight
 		if st.rightLocked {
-			sayNVDA(a, nvdalocale.T(loc, "", "Right mouse button locked"))
+			messageNVDA(a, nvdalocale.T(loc, "", "Right mouse button locked"))
 			return true, "NVDA is holding the right mouse button down.", mouse.Down(playwright.MouseDownOptions{Button: right})
 		}
-		sayNVDA(a, nvdalocale.T(loc, "", "Right mouse button unlocked"))
+		messageNVDA(a, nvdalocale.T(loc, "", "Right mouse button unlocked"))
 		return true, "NVDA released the right mouse button.", mouse.Up(playwright.MouseUpOptions{Button: right})
 	}
 	return false, "", nil

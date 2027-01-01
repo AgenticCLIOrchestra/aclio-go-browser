@@ -529,9 +529,9 @@ func moveRichParagraph(a *announcer, rt richText, style preset.NVDAParagraphStyl
 	}
 	if !moved {
 		if forward {
-			sayNVDA(a, tr(a, "No next paragraph"))
+			messageNVDA(a, tr(a, "No next paragraph"))
 		} else {
-			sayNVDA(a, tr(a, "No previous paragraph"))
+			messageNVDA(a, tr(a, "No previous paragraph"))
 		}
 		return
 	}
@@ -644,7 +644,7 @@ func richEditorFocused(a *announcer) bool {
 func richTableKey(a *announcer, k key) string {
 	st := a.nvda
 	notInCell := func() string {
-		sayNVDA(a, tr(a, "Not in a table cell"))
+		messageNVDA(a, tr(a, "Not in a table cell"))
 		return "The editor's caret isn't in a table cell: nothing moved."
 	}
 	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))

@@ -191,9 +191,9 @@ func moveFieldParagraph(a *announcer, c fieldCaret, style preset.NVDAParagraphSt
 	}
 	if !moved {
 		if forward {
-			sayNVDA(a, tr(a, "No next paragraph"))
+			messageNVDA(a, tr(a, "No next paragraph"))
 		} else {
-			sayNVDA(a, tr(a, "No previous paragraph"))
+			messageNVDA(a, tr(a, "No previous paragraph"))
 		}
 		return
 	}

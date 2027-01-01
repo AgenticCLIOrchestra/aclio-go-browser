@@ -1047,3 +1047,53 @@ func TestNVDABrailleTextLangs(t *testing.T) {
 		t.Errorf("no language: %q, want the default", got)
 	}
 }
+
+// NVDA's ui.message brailles what it says as a message, whatever the
+// tether: input help's toggles, profile triggers' toggle and the like; a
+// copy (ui.reportTextCopiedToClipboard) says "Copied to clipboard: …" but
+// shows "Copied: …" with the whole text. ui.reviewMessage shows it only
+// while braille isn't tethered to focus; "Move to focus"
+// (speech.speakMessage) and object speech aren't messages. With the
+// display off NVDA only says them.
+func TestNVDABrailleUIMessages(t *testing.T) {
+	_, a := nvdaBrailleTestBrowser()
+	st := a.nvda
+	check := func(what string, run func(), said, shown []string) {
+		t.Helper()
+		a.said = nil
+		st.keyCount++ // each after a key, dismissing the message before
+		run()
+		if got := preset.NVDASaid(a.said); !reflect.DeepEqual(got, said) {
+			t.Errorf("%s: NVDA said %q, want %q", what, got, said)
+		}
+		if got := nvdaBrailleShownNow(a); !reflect.DeepEqual(got, shown) {
+			t.Errorf("%s: NVDA braille %q, want %q", what, got, shown)
+		}
+	}
+	check("input help on", func() { enterInputHelp(a, st) },
+		// Spoken with speech's "plus"; the display's first window.
+		[]string{"input help on. Press NVDA plus 1 again to turn it off."}, []string{"input help on. Press NVDA+1 again to"})
+	check("input help off", func() { leaveInputHelp(a, st) }, []string{"input help off"}, []string{"input help off"})
+	check("triggers disabled", func() { toggleProfileTriggers(a, st) },
+		[]string{"Configuration profile triggers disabled"}, []string{"Configuration profile triggers disabled"})
+	a.gate = newDialogGate()
+	a.gate.color = true // a dialog freezes the page: NVDA writes the clipboard itself
+	check("copied", func() { copyText(a, "Hello") }, []string{"Copied to clipboard: Hello"}, []string{"Copied: Hello"})
+	long := strings.Repeat("a", 1100)
+	check("copied, long", func() { copyText(a, long) },
+		[]string{"Copied to clipboard: 1100 characters"}, []string{"Copied:"}) // word wrap: the first window ends at the space
+	for _, tc := range []struct {
+		tether brailleTether
+		shown  []string
+	}{{tetherAuto, []string{"Top"}}, {tetherReview, []string{"Top"}}, {tetherFocus, nil}} {
+		st.brailleConf.tether = tc.tether
+		check(fmt.Sprintf("review message, tether %d", tc.tether), func() { reviewMessageNVDA(a, "Top") }, []string{"Top"}, tc.shown)
+		check(fmt.Sprintf("message, tether %d", tc.tether), func() { messageNVDA(a, "No caret") }, []string{"No caret"}, []string{"No caret"})
+	}
+	st.brailleConf.tether = tetherAuto
+	check("speech alone", func() { sayNVDA(a, "Move to focus") }, []string{"Move to focus"}, nil)
+	a.nvdaBrailleOut = false
+	check("display off", func() { leaveInputHelp(a, st) }, []string{"input help off"}, nil)
+	check("display off, copy", func() { messageBrailleNVDA(a, "Copied to clipboard: abc", "Copied: abc") }, []string{"Copied to clipboard: abc"}, nil)
+	check("display off, review", func() { reviewMessageNVDA(a, "Bottom") }, []string{"Bottom"}, nil)
+}

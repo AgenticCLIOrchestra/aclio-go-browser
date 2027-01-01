@@ -57,12 +57,12 @@ func containerKey(a *announcer, buf *vbuf, start bool) {
 	st := a.nvda
 	n, ok := enclosingContainer(buf, st)
 	if !ok {
-		sayNVDA(a, tr(a, "Not in a container"))
+		messageNVDA(a, tr(a, "Not in a container"))
 		return
 	}
 	first, end, ok := nodeSpan(buf, n)
 	if !ok {
-		sayNVDA(a, tr(a, "Not in a container"))
+		messageNVDA(a, tr(a, "Not in a container"))
 		return
 	}
 	to := first
@@ -70,7 +70,7 @@ func containerKey(a *announcer, buf *vbuf, start bool) {
 		var past bool
 		to, past = positionAfter(buf, end)
 		if !past {
-			sayNVDA(a, tr(a, "Bottom"))
+			messageNVDA(a, tr(a, "Bottom"))
 		}
 	}
 	items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[to.line].segs, nodesOf(buf, st.stack), preset.BrowseQuickNav, &st.cell, &st.format)

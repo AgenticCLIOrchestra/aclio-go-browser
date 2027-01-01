@@ -412,7 +412,7 @@ const copyJS = `function (text) {
 // copy".
 func copySelection(a *announcer, buf *vbuf) error {
 	if a.nvda.sel == nil {
-		sayNVDA(a, tr(a, "No selection"))
+		messageNVDA(a, tr(a, "No selection"))
 		return nil
 	}
 	text, _ := flatText(buf)
@@ -428,9 +428,9 @@ func copySelection(a *announcer, buf *vbuf) error {
 // cursor when nothing is selected (collapseAppSelection).
 func toggleNativeSelection(a *announcer, on bool) error {
 	if on {
-		sayNVDA(a, tr(a, "Native app selection mode enabled"))
+		messageNVDA(a, tr(a, "Native app selection mode enabled"))
 	} else {
-		sayNVDA(a, tr(a, "Native app selection mode disabled"))
+		messageNVDA(a, tr(a, "Native app selection mode disabled"))
 	}
 	return setNativeSelection(a, on)
 }

@@ -154,7 +154,7 @@ func synthRingKey(a *announcer, id string) (string, bool) {
 	if synthOf(a.nvda) == synthSilence {
 		// No speech has no settings: the ring has none (its settings None),
 		// so each key says NO_SETTINGS_MSG, which No speech doesn't speak.
-		sayNVDA(a, nvdalocale.T(loc, "", "No settings"))
+		messageNVDA(a, nvdalocale.T(loc, "", "No settings"))
 		return "NVDA's synth settings ring has no settings: NVDA's synthesizer is No speech, which has none, so nothing changed (and NVDA's \"No settings\" wasn't heard); the key didn't reach the page.", true
 	}
 	r := ringOf(a.nvda)
@@ -163,6 +163,6 @@ func synthRingKey(a *announcer, id string) (string, bool) {
 	} else {
 		ringChange(r, step)
 	}
-	sayNVDA(a, nvdalocale.T(loc, "synth setting", ringSettings[r.current])+" "+ringValue(loc, r))
+	messageNVDA(a, nvdalocale.T(loc, "synth setting", ringSettings[r.current])+" "+ringValue(loc, r))
 	return "NVDA's synth settings ring: the setting changed (the simulation's speech has no rate, pitch or voice, so nothing else did); the key didn't reach the page.", true
 }

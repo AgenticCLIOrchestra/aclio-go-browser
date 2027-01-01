@@ -28,7 +28,7 @@ func reviewToSelection(a *announcer, st *nvdaState, full *vbuf, end bool) (strin
 	if mode == action.NVDAModeBrowse || mode == action.NVDAModeNativeSelection || (mode == action.NVDAModeReview && st.before == action.NVDAModeBrowse) {
 		sel := st.sel
 		if sel == nil || sel.anchor == sel.active {
-			sayNVDA(a, tr(a, "No selection"))
+			messageNVDA(a, tr(a, "No selection"))
 			return noSelection, nil
 		}
 		text, starts := flatText(full)
@@ -58,7 +58,7 @@ func reviewToSelection(a *announcer, st *nvdaState, full *vbuf, end bool) (strin
 		return "", err
 	}
 	if fs == nil || fs.Start == fs.End || a.last == nil {
-		sayNVDA(a, tr(a, "No selection"))
+		messageNVDA(a, tr(a, "No selection"))
 		return noSelection, nil
 	}
 	value := []rune(fs.Value)

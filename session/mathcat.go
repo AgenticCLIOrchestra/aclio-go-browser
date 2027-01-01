@@ -103,7 +103,7 @@ func mathSpeech(a *announcer, mathml string) []string {
 		_, err = e.SetMathML(mathml)
 	}
 	if err != nil {
-		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Invalid math formatting found"))
+		messageNVDA(a, nvdalocale.T(localeOf(a), "math", "Invalid math formatting found"))
 		_, _ = e.SetMathML("<math></math>")
 	}
 	// Capital letters as NVDA's synthesizer settings say them (OneCore's:
@@ -114,7 +114,7 @@ func mathSpeech(a *announcer, mathml string) []string {
 	_ = e.SetPreference("CapitalLetters_Pitch", "30")
 	ssml, err := e.GetSpokenText()
 	if err != nil {
-		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in speaking math."))
+		messageNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in speaking math."))
 		return nil
 	}
 	out := mathSSMLSpeech(ssml, lang, speechLanguageOf(st))

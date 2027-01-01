@@ -556,7 +556,7 @@ func recognizeNavigator(a *announcer, st *nvdaState) (string, error) {
 		st.settings.OCRLanguage = preset.NVDAOCRLanguages[0]
 	}
 	if st.recog != nil {
-		sayNVDA(a, tr(a, "Already in a content recognition result"))
+		messageNVDA(a, tr(a, "Already in a content recognition result"))
 		return "NVDA is already in its Result document: it recognised nothing again. Escape goes back to the page.", nil
 	}
 	defer a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
@@ -584,14 +584,14 @@ func recognizeNavigator(a *announcer, st *nvdaState) (string, error) {
 	// NVDA's location is in whole pixels (RecogImageInfo: a width or
 	// height of 0 isn't visible).
 	if len(r) != 4 || math.Round(r[2]) <= 0 || math.Round(r[3]) <= 0 {
-		sayNVDA(a, tr(a, "Content is not visible"))
+		messageNVDA(a, tr(a, "Content is not visible"))
 		return "NVDA's navigator object has no box on screen: there is nothing to recognise.", nil
 	}
-	sayNVDA(a, tr(a, "Recognizing"))
+	messageNVDA(a, tr(a, "Recognizing"))
 	clip := recogRect{r[0], r[1], r[2], r[3]}
 	res, err := recognize(a, clip)
 	if err != nil {
-		sayNVDA(a, tr(a, "Recognition failed"))
+		messageNVDA(a, tr(a, "Recognition failed"))
 		return "NVDA's content recognition failed: " + err.Error(), nil
 	}
 	st.math = nil // NVDA's focus leaves the math it was interacting with
@@ -687,7 +687,7 @@ func recogHasFocus(a *announcer, st *nvdaState) bool {
 // on the next recognition is scheduled. It reports whether it succeeded.
 func recogOnResult(a *announcer, d *recogDoc, res *recogResult, err error) bool {
 	if err != nil {
-		sayNVDA(a, tr(a, "Refresh of recognition result failed"))
+		messageNVDA(a, tr(a, "Refresh of recognition result failed"))
 		d.monitoring = false
 		return false
 	}
@@ -957,7 +957,7 @@ func recogActivate(a *announcer, d *recogDoc) (string, error) {
 // focus), which speaks the new lines.
 func recogRefresh(a *announcer, d *recogDoc) string {
 	if a.nvda.settings.OCRAutoRefresh {
-		sayNVDA(a, tr(a, "The result of content recognition is already automatically updated"))
+		messageNVDA(a, tr(a, "The result of content recognition is already automatically updated"))
 		return "NVDA recognised nothing: automatic refresh (NVDASettings.OCRAutoRefresh) already recognises its Result document's rectangle again after each action. The key didn't reach the page."
 	}
 	res, err := recognize(a, d.clip)
@@ -1006,7 +1006,7 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, er
 		returnToDocument(a, buf)
 		return "NVDA dismissed its Result document: focus is back in the page.", true, nil
 	case is("NVDA+control+f", "NVDA+f3", "NVDA+shift+f3"):
-		sayNVDA(a, tr(a, "Not supported in this document"))
+		messageNVDA(a, tr(a, "Not supported in this document"))
 		return "NVDA's Find doesn't work in its Result document; nothing changed, and the key didn't reach the page.", true, nil
 	case is("NVDA+f5"):
 		return recogRefresh(a, d), true, nil
@@ -1026,7 +1026,7 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, er
 			t := d.res.textOf(d.start, d.end)
 			switch {
 			case len(t) == 0:
-				sayNVDA(a, tr(a, "No selection"))
+				messageNVDA(a, tr(a, "No selection"))
 			case repeats > 0 && len(t) < maxSelectionLength(settingsOf(a)):
 				saySpelling(a, string(t), repeats > 1)
 			default:
@@ -1047,7 +1047,7 @@ func recogKey(a *announcer, st *nvdaState, k key, repeats int) (string, bool, er
 	case is("control+c"):
 		t := d.res.textOf(d.start, d.end)
 		if len(t) == 0 {
-			sayNVDA(a, tr(a, "No selection"))
+			messageNVDA(a, tr(a, "No selection"))
 			return reported, true, nil
 		}
 		return "NVDA copied the selected text of its Result document; the key didn't reach the page.", true, copyText(a, string(t))

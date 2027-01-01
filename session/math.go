@@ -129,7 +129,7 @@ func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 	if st.math != nil {
 		// NVDA's focus and navigator object are its math object, which has
 		// no MathML of its own (NVDAObject's mathMl: NotImplementedError).
-		sayNVDA(a, tr(a, "Not math"))
+		messageNVDA(a, tr(a, "Not math"))
 		return "NVDA found no math at its review cursor or navigator object (its own math object, which it is interacting with), and said so; the key didn't reach the page.", nil
 	}
 	buf, err := vbufFor(a)
@@ -141,12 +141,12 @@ func interactWithMath(a *announcer, st *nvdaState) (string, error) {
 		return "", err
 	}
 	if n < 0 {
-		sayNVDA(a, tr(a, "Not math"))
+		messageNVDA(a, tr(a, "Not math"))
 		return "NVDA found no math at its review cursor or navigator object, and said so; the key didn't reach the page.", nil
 	}
 	ml, ok := mathMLOf(a, buf, n)
 	if !ok {
-		sayNVDA(a, tr(a, "Not math"))
+		messageNVDA(a, tr(a, "Not math"))
 		return "NVDA found no math at its review cursor or navigator object, and said so; the key didn't reach the page.", nil
 	}
 	result, err := startMathInteraction(a, st, ml)
@@ -168,7 +168,7 @@ func startMathInteraction(a *announcer, st *nvdaState, ml string) (string, error
 		return "", err
 	}
 	if _, err := e.SetMathML(ml); err != nil {
-		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Invalid MathML found."))
+		messageNVDA(a, nvdalocale.T(localeOf(a), "math", "Invalid MathML found."))
 		_, _ = e.SetMathML("<math></math>")
 		return "NVDA found the math's MathML invalid (MathCAT refused it), said so, and didn't start interacting with it.", nil
 	}
@@ -176,7 +176,7 @@ func startMathInteraction(a *announcer, st *nvdaState, ml string) (string, error
 	// The math object's focus: its role (no name), then MathCAT zooming in.
 	sayNVDA(a, tr(a, "math"))
 	if said, err := e.DoNavigateCommand("ZoomIn"); err != nil {
-		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in starting navigation of math."))
+		messageNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in starting navigation of math."))
 	} else {
 		sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e), speechLanguageOf(a.nvda))...)
 	}
@@ -313,7 +313,7 @@ func navigateMath(a *announcer, st *nvdaState, command string) {
 		said, err = e.DoNavigateCommand(command)
 	}
 	if err != nil {
-		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in navigating math"))
+		messageNVDA(a, nvdalocale.T(localeOf(a), "math", "Error in navigating math"))
 		return
 	}
 	sayNVDA(a, mathSSMLSpeech(said, mathLanguageOf(e), speechLanguageOf(a.nvda))...)
@@ -365,7 +365,7 @@ func copyMath(a *announcer, st *nvdaState) string {
 		if copyAs == "asciimath" {
 			copyAs = "ASCIIMath" // speaks better in at least some voices
 		}
-		sayNVDA(a, nvdalocale.T(localeOf(a), "math", "copy as ")+copyAs)
+		messageNVDA(a, nvdalocale.T(localeOf(a), "math", "copy as ")+copyAs)
 		return "NVDA copies the math at its navigation position as " + copyAs + " (MathCAT's braille in that code), which the simulation doesn't produce: the clipboard is unchanged. NVDA said so as it does; the key didn't reach the page."
 	}
 	ml, err := e.GetNavigationMathML()
@@ -404,7 +404,7 @@ func copyMath(a *announcer, st *nvdaState) string {
 	if text != "" {
 		writeClipboard(a, text) // silently (_copyToClipAsMathML's notify is off)
 	}
-	sayNVDA(a, nvdalocale.T(localeOf(a), "math", "copy as ")+copyAs)
+	messageNVDA(a, nvdalocale.T(localeOf(a), "math", "copy as ")+copyAs)
 	return "NVDA copied the math at its navigation position to the clipboard, as " + what + "; the key didn't reach the page."
 }
 

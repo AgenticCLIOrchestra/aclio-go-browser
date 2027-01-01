@@ -240,7 +240,7 @@ func nvdaWindowReport(a *announcer, w nvdaWindow, cmd reportCommand, repeats int
 			text := []rune(w.selected)
 			switch {
 			case !w.edit || len(text) == 0:
-				sayNVDA(a, tr(a, "No selection"))
+				messageNVDA(a, tr(a, "No selection"))
 			case repeats == 3:
 				msg = fmt.Sprintf("NVDA+Shift+Up arrow pressed four times shows the selection in a window, which isn't simulated while %s is open: nothing happened.", w.what)
 			case repeats > 0 && len(text) < maxSelectionLength(settingsOf(a)):

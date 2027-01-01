@@ -132,7 +132,7 @@ func enterReview(a *announcer, st *nvdaState) {
 		withReview(st, func() { cursorToFocus(a) })
 	}
 	if a != nil {
-		sayNVDA(a, tr(a, "Document review"))
+		reviewMessageNVDA(a, tr(a, "Document review"))
 	}
 }
 
@@ -300,7 +300,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		}
 		n := reviewNodeAt(a, st, full)
 		if n < 0 || full.nodes[n].ax.BackendNodeID == 0 {
-			sayNVDA(a, tr(a, "No formatting information"))
+			messageNVDA(a, tr(a, "No formatting information"))
 			return formattingResult(false, repeats), nil
 		}
 		id, err := resolveBackend(a.cdp, full.nodes[n].ax.BackendNodeID, reportGroup)
@@ -341,7 +341,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		switch cmd {
 		case reviewPreviousLine:
 			if st.line == 0 {
-				sayNVDA(a, tr(a, "Top"))
+				reviewMessageNVDA(a, tr(a, "Top"))
 				speakLine(a, buf, 0)
 			} else {
 				speakLine(a, buf, st.line-1)
@@ -362,7 +362,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			}
 		case reviewNextLine:
 			if st.line == last {
-				sayNVDA(a, tr(a, "Bottom"))
+				reviewMessageNVDA(a, tr(a, "Bottom"))
 				speakLine(a, buf, last)
 			} else {
 				speakLine(a, buf, st.line+1)
@@ -373,7 +373,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			speakLine(a, buf, last)
 		case reviewPreviousCharacter:
 			if st.offset == 0 {
-				sayNVDA(a, tr(a, "Left"))
+				reviewMessageNVDA(a, tr(a, "Left"))
 			} else {
 				st.offset--
 			}
@@ -391,7 +391,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 			}
 		case reviewNextCharacter:
 			if st.offset+1 >= len(text) {
-				sayNVDA(a, tr(a, "Right"))
+				reviewMessageNVDA(a, tr(a, "Right"))
 			} else {
 				st.offset++
 			}
@@ -414,7 +414,7 @@ func reviewRun(a *announcer, st *nvdaState, cmd reviewCommand, repeats int) (str
 		case reviewPreviousPage, reviewNextPage:
 			// A virtual buffer has no page unit (browse mode emulates pages
 			// with lines), so NVDA's review page commands report this.
-			sayNVDA(a, tr(a, "Movement by page not supported"))
+			reviewMessageNVDA(a, tr(a, "Movement by page not supported"))
 		case reviewSayAll:
 			// By reading chunk, as the caret's say all (sayAll's
 			// _ReviewTextReader): sentences from the review position on,
@@ -703,9 +703,9 @@ func switchReviewMode(a *announcer, st *nvdaState, buf *vbuf, next bool) string 
 	}
 	if i < 0 || i >= len(reviewModeLabels) {
 		if next {
-			sayNVDA(a, tr(a, "No next review mode"))
+			reviewMessageNVDA(a, tr(a, "No next review mode"))
 		} else {
-			sayNVDA(a, tr(a, "No previous review mode"))
+			reviewMessageNVDA(a, tr(a, "No previous review mode"))
 		}
 		return "NVDA's review mode didn't change."
 	}
@@ -714,7 +714,7 @@ func switchReviewMode(a *announcer, st *nvdaState, buf *vbuf, next bool) string 
 	st.winNav.docMode = ""
 	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	reviewAt(a, st, buf, n)
-	sayNVDA(a, tr(a, reviewModeLabels[i].label))
+	reviewMessageNVDA(a, tr(a, reviewModeLabels[i].label))
 	withReview(st, func() {
 		text := reviewText(a, st, buf)
 		if len(text.lines) == 0 {
@@ -938,20 +938,20 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 			navUpToChrome(a, st, simple)
 			return
 		} else if to < 0 {
-			sayNVDA(a, tr(a, "No containing object"))
+			reviewMessageNVDA(a, tr(a, "No containing object"))
 			return
 		}
 	case navFirstChild:
 		if to = navFirstChildOf(buf, cur, simple); to < 0 {
-			sayNVDA(a, tr(a, "No objects inside"))
+			reviewMessageNVDA(a, tr(a, "No objects inside"))
 			return
 		}
 	case navNext, navPrevious:
 		if to = navSiblingOf(buf, cur, cmd == navPrevious, simple); to < 0 {
 			if cmd == navNext {
-				sayNVDA(a, tr(a, "No next"))
+				reviewMessageNVDA(a, tr(a, "No next"))
 			} else {
-				sayNVDA(a, tr(a, "No previous"))
+				reviewMessageNVDA(a, tr(a, "No previous"))
 			}
 			return
 		}
@@ -967,7 +967,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 			}
 		}
 		if to < 0 {
-			sayNVDA(a, tr(a, "No next"))
+			reviewMessageNVDA(a, tr(a, "No next"))
 			return
 		}
 	case navPreviousInFlow:
@@ -976,7 +976,7 @@ func navigate(a *announcer, st *nvdaState, buf *vbuf, cmd reviewCommand) {
 				to = c
 			}
 		} else if to = simpleParent(buf, cur); to < 0 {
-			sayNVDA(a, tr(a, "No previous"))
+			reviewMessageNVDA(a, tr(a, "No previous"))
 			return
 		}
 	}
@@ -1115,7 +1115,7 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 // (navigatorObject_moveFocus): NVDA says "Move focus", and the focus change
 // is announced as any is.
 func moveFocusToNavigator(a *announcer, st *nvdaState, buf *vbuf) (string, error) {
-	sayNVDA(a, tr(a, "Move focus"))
+	messageNVDA(a, tr(a, "Move focus"))
 	var ok bool
 	if err := callOnNode(a, buf, navNode(a, st, buf), focusJS, &ok); err != nil {
 		return "", err
@@ -1139,7 +1139,7 @@ func activateReview(a *announcer, st *nvdaState, buf *vbuf) (string, error) {
 	if err := callOnNode(a, buf, n, activateJS, nil); err != nil {
 		return "", err
 	}
-	sayNVDA(a, tr(a, "Activate"))
+	messageNVDA(a, tr(a, "Activate"))
 	return "NVDA activated what is at its review cursor.", nil
 }
 
@@ -1210,11 +1210,11 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 	switch cmd {
 	case reviewMarkStart:
 		st.mark = &reviewMark{mode: mode, nav: nav, pos: pos}
-		sayNVDA(a, tr(a, "Start marked"))
+		messageNVDA(a, tr(a, "Start marked"))
 		return done, nil
 	case reviewMoveToMark:
 		if !valid {
-			sayNVDA(a, tr(a, "No start marker set"))
+			reviewMessageNVDA(a, tr(a, "No start marker set"))
 			return done, nil
 		}
 		nvdaBrailleAutoTether(a, true) // the review cursor moves (api.setReviewPosition)
@@ -1227,7 +1227,7 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 		return done, nil
 	}
 	if !valid {
-		sayNVDA(a, tr(a, "No start marker set"))
+		messageNVDA(a, tr(a, "No start marker set"))
 		return done, nil
 	}
 	if repeat && m.selected != nil {
@@ -1240,23 +1240,23 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 		return done, nil
 	}
 	if repeat && m.selected == nil {
-		sayNVDA(a, tr(a, "No start marker set"))
+		messageNVDA(a, tr(a, "No start marker set"))
 		return done, nil
 	}
 	if m.selected != nil {
-		sayNVDA(a, tr(a, "Press twice to copy or reset the start marker"))
+		messageNVDA(a, tr(a, "Press twice to copy or reset the start marker"))
 		return done, nil
 	}
 	s, e := min(m.pos, pos), max(m.pos, pos)+1
 	e = min(e, len(text))
 	if s >= e {
-		sayNVDA(a, tr(a, "No text to copy"))
+		messageNVDA(a, tr(a, "No text to copy"))
 		st.mark = nil
 		return done, nil
 	}
 	m.selected = &selection{anchor: s, active: e}
 	if mode != reviewDocument {
-		sayNVDA(a, tr(a, "Can't select text, press twice to copy"))
+		messageNVDA(a, tr(a, "Can't select text, press twice to copy"))
 		return done, nil
 	}
 	old := selection{}
@@ -1269,19 +1269,23 @@ func reviewCopyCommand(a *announcer, st *nvdaState, full *vbuf, cmd reviewComman
 	return done, syncAppSelection(a, full)
 }
 
-// copyText puts text on the clipboard as NVDA does and says so ("Copied to
-// clipboard: …", the number of characters from 1024 on, or "Unable to
-// copy").
+// copyText puts text on the clipboard as NVDA does and says so
+// (ui.reportTextCopiedToClipboard): "Copied to clipboard: …", the number of
+// characters from 1024 on, brailled as "Copied: …" with the whole text; or
+// "Unable to copy".
 func copyText(a *announcer, copied string) error {
+	loc := localeOf(a)
 	if !writeClipboard(a, copied) {
-		sayNVDA(a, tr(a, "Unable to copy"))
+		messageNVDA(a, tr(a, "Unable to copy"))
 		return nil
 	}
 	spoken := copied
 	if n := utf8.RuneCountInString(copied); n >= 1024 {
-		spoken = fmt.Sprintf("%d characters", n)
+		spoken = nvdalocale.TN(loc, "", "%d character", "%d characters", n, n)
 	}
-	sayNVDA(a, nvdalocale.TNamed(localeOf(a), "", "Copied to clipboard: {text}", map[string]string{"text": spoken}))
+	messageBrailleNVDA(a,
+		nvdalocale.TNamed(loc, "", "Copied to clipboard: {text}", map[string]string{"text": spoken}),
+		nvdalocale.TNamed(loc, "", "Copied: {text}", map[string]string{"text": copied}))
 	return nil
 }
 
@@ -1336,9 +1340,9 @@ func reviewWord(a *announcer, buf *vbuf, forward bool) {
 			st.offset, _ = browseWordAt(reviewWordUnit(st), buf, st.line, prev, len(prev)-1)
 		}
 	case forward:
-		sayNVDA(a, tr(a, "Bottom"))
+		reviewMessageNVDA(a, tr(a, "Bottom"))
 	default:
-		sayNVDA(a, tr(a, "Top"))
+		reviewMessageNVDA(a, tr(a, "Top"))
 	}
 	text = []rune(lineText(buf.lines[st.line]))
 	s, e := browseWordAt(reviewWordUnit(st), buf, st.line, text, st.offset)

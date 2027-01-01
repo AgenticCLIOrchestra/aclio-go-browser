@@ -165,7 +165,7 @@ func openBrowseable(a *announcer, title, text string) {
 func sayWindowSelection(a *announcer, t []rune, repeats int) {
 	switch {
 	case len(t) == 0:
-		sayNVDA(a, tr(a, "No selection"))
+		messageNVDA(a, tr(a, "No selection"))
 	case repeats > 0 && len(t) < maxSelectionLength(settingsOf(a)):
 		saySpelling(a, string(t), repeats > 1)
 	default:
@@ -308,10 +308,10 @@ func browseableKey(a *announcer, buf *vbuf, k key, repeats int) string {
 	}
 	copyIt := func() string {
 		if !writeClipboard(a, m.text) {
-			sayNVDA(a, tr(a, "Unable to copy"))
+			messageNVDA(a, tr(a, "Unable to copy"))
 			return "NVDA couldn't copy the message."
 		}
-		sayNVDA(a, tr(a, "Copied to clipboard"))
+		messageNVDA(a, tr(a, "Copied to clipboard"))
 		return "NVDA copied the message to the clipboard."
 	}
 	switch {
@@ -359,7 +359,7 @@ func browseableKey(a *announcer, buf *vbuf, k key, repeats int) string {
 		// script_copyToClipboard: NVDA copies its selection itself.
 		t := messageSelectedText(m)
 		if len(t) == 0 {
-			sayNVDA(a, tr(a, "No selection"))
+			messageNVDA(a, tr(a, "No selection"))
 			return "NVDA's message window has no selection: nothing was copied, and the key didn't reach the page."
 		}
 		if err := copyText(a, messageClipboardText(t)); err != nil {

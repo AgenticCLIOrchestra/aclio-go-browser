@@ -94,9 +94,9 @@ func moveMultiLineBreakParagraph(a *announcer, buf *vbuf, forward bool) {
 	}
 	if !moved {
 		if forward {
-			sayNVDA(a, tr(a, "No next paragraph"))
+			messageNVDA(a, tr(a, "No next paragraph"))
 		} else {
-			sayNVDA(a, tr(a, "No previous paragraph"))
+			messageNVDA(a, tr(a, "No previous paragraph"))
 		}
 		return
 	}

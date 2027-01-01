@@ -937,7 +937,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 			to = winSimpleParent(t, cur)
 		}
 		if to < 0 {
-			sayNVDA(a, tr(a, "No containing object"))
+			reviewMessageNVDA(a, tr(a, "No containing object"))
 			return navMoved, "", nil
 		}
 		return land(to)
@@ -947,7 +947,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 			to = winSimpleEdgeChild(t, cur, false)
 		}
 		if to < 0 {
-			sayNVDA(a, tr(a, "No objects inside"))
+			reviewMessageNVDA(a, tr(a, "No objects inside"))
 			return navMoved, "", nil
 		}
 		return land(to)
@@ -958,9 +958,9 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 		}
 		if to < 0 {
 			if cmd == navNext {
-				sayNVDA(a, tr(a, "No next"))
+				reviewMessageNVDA(a, tr(a, "No next"))
 			} else {
-				sayNVDA(a, tr(a, "No previous"))
+				reviewMessageNVDA(a, tr(a, "No previous"))
 			}
 			return navMoved, "", nil
 		}
@@ -976,7 +976,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 			}
 		}
 		if to < 0 {
-			sayNVDA(a, tr(a, "No next"))
+			reviewMessageNVDA(a, tr(a, "No next"))
 			return navMoved, "", nil
 		}
 		return land(to)
@@ -987,7 +987,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 				to = c
 			}
 		} else if to = winSimpleParent(t, cur); to < 0 {
-			sayNVDA(a, tr(a, "No previous"))
+			reviewMessageNVDA(a, tr(a, "No previous"))
 			return navMoved, "", nil
 		}
 		return land(to)
@@ -1046,7 +1046,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 		if repeats > 0 {
 			// The caret to the review cursor (review.updateCaret).
 			if !o.field || o.setCaret == nil || reviewModeOf(st) == reviewScreen {
-				sayNVDA(a, tr(a, "No caret"))
+				messageNVDA(a, tr(a, "No caret"))
 				return "NVDA said there is no caret to move to its review cursor: nothing moved.", "", nil
 			}
 			text := []rune(o.text)
@@ -1062,7 +1062,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 			sayNVDA(a, lineAtCaret(loc, text, nil, pos))
 			return fmt.Sprintf("NVDA moved the caret of the field in %s to the review cursor and read the line there.", t.what), "", nil
 		}
-		sayNVDA(a, tr(a, "Move focus"))
+		messageNVDA(a, tr(a, "Move focus"))
 		if o.focus == nil {
 			if cur == t.focus {
 				return fmt.Sprintf("NVDA's navigator object has focus already in %s: nothing changed.", t.what), "", nil
@@ -1076,7 +1076,7 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 		return fmt.Sprintf("NVDA moved focus to its navigator object in %s.", t.what), "", nil
 	case reviewActivate:
 		o := t.objs[cur]
-		sayNVDA(a, tr(a, "Activate"))
+		messageNVDA(a, tr(a, "Activate"))
 		if o.focus == nil && (cur != t.focus || o.press == "") {
 			if cur != t.focus && (o.field || o.press != "") {
 				return fmt.Sprintf("NVDA clicked its navigator object in %s, a control the simulation doesn't move focus to that way: nothing changed.", t.what), "", nil
@@ -1097,14 +1097,14 @@ func windowReview(a *announcer, st *nvdaState, t *winTree, cmd reviewCommand, re
 		if repeats > 1 {
 			return formattingResult(false, repeats), "", nil
 		}
-		sayNVDA(a, tr(a, "No formatting information"))
+		messageNVDA(a, tr(a, "No formatting information"))
 		return formattingResult(false, repeats), "", nil
 	case reviewMarkStart, reviewMoveToMark, reviewCopy:
 		return winCopyCommand(a, st, t, cur, cmd, repeats > 0), "", nil
 	case reviewSelectionStart, reviewSelectionEnd:
 		f := t.focus
 		if f < 0 || !t.objs[f].field || t.objs[f].selStart == t.objs[f].selEnd || reviewModeOf(st) == reviewScreen {
-			sayNVDA(a, tr(a, "No selection"))
+			messageNVDA(a, tr(a, "No selection"))
 			return "NVDA said there is no selection; the review cursor didn't move.", "", nil
 		}
 		o := t.objs[f]
@@ -1137,7 +1137,7 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 	if len(lines) == 0 {
 		w.line, w.offset = 0, 0
 		if cmd == reviewPreviousPage || cmd == reviewNextPage {
-			sayNVDA(a, tr(a, "Movement by page not supported"))
+			reviewMessageNVDA(a, tr(a, "Movement by page not supported"))
 			return moved
 		}
 		sayNVDA(a, tr(a, "blank"))
@@ -1158,7 +1158,7 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 	switch cmd {
 	case reviewPreviousLine:
 		if w.line == 0 {
-			sayNVDA(a, tr(a, "Top"))
+			reviewMessageNVDA(a, tr(a, "Top"))
 			sayLine(0)
 		} else {
 			sayLine(w.line - 1)
@@ -1187,7 +1187,7 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 		}
 	case reviewNextLine:
 		if w.line == last {
-			sayNVDA(a, tr(a, "Bottom"))
+			reviewMessageNVDA(a, tr(a, "Bottom"))
 			sayLine(last)
 		} else {
 			sayLine(w.line + 1)
@@ -1198,7 +1198,7 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 		sayLine(last)
 	case reviewPreviousCharacter:
 		if w.offset == 0 {
-			sayNVDA(a, tr(a, "Left"))
+			reviewMessageNVDA(a, tr(a, "Left"))
 		} else {
 			w.offset--
 		}
@@ -1216,7 +1216,7 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 		}
 	case reviewNextCharacter:
 		if w.offset+1 >= len(text) {
-			sayNVDA(a, tr(a, "Right"))
+			reviewMessageNVDA(a, tr(a, "Right"))
 		} else {
 			w.offset++
 		}
@@ -1251,14 +1251,14 @@ func winReviewText(a *announcer, st *nvdaState, t *winTree, cur int, cmd reviewC
 				w.offset, _ = nvdaWordOffsets(u, prev, len(prev)-1)
 			}
 		case forward:
-			sayNVDA(a, tr(a, "Bottom"))
+			reviewMessageNVDA(a, tr(a, "Bottom"))
 		default:
-			sayNVDA(a, tr(a, "Top"))
+			reviewMessageNVDA(a, tr(a, "Top"))
 		}
 		s, e := nvdaWordOffsets(u, lines[w.line], w.offset)
 		sayNVDA(a, lineWordSpeech(a, lines[w.line], s, e)...)
 	case reviewPreviousPage, reviewNextPage:
-		sayNVDA(a, tr(a, "Movement by page not supported"))
+		reviewMessageNVDA(a, tr(a, "Movement by page not supported"))
 	case reviewSayAll:
 		st.sayAllScript, st.sayAllWaiting = true, sayAllNotWaiting
 		if sayAllDropped(st, true) {
@@ -1301,9 +1301,9 @@ func winSwitchMode(a *announcer, st *nvdaState, t *winTree, cur int, next bool) 
 	}
 	if i < 0 || i >= len(reviewModeLabels) {
 		if next {
-			sayNVDA(a, tr(a, "No next review mode"))
+			reviewMessageNVDA(a, tr(a, "No next review mode"))
 		} else {
-			sayNVDA(a, tr(a, "No previous review mode"))
+			reviewMessageNVDA(a, tr(a, "No previous review mode"))
 		}
 		return "NVDA's review mode didn't change."
 	}
@@ -1312,7 +1312,7 @@ func winSwitchMode(a *announcer, st *nvdaState, t *winTree, cur int, next bool) 
 	nvdaBrailleAutoTether(a, true) // the user moved the navigator object
 	winReviewAt(st, t, cur)
 	label := reviewModeLabels[i].label
-	sayNVDA(a, tr(a, label))
+	reviewMessageNVDA(a, tr(a, label))
 	lines := winText(st, t, cur)
 	if len(lines) == 0 || strings.TrimSpace(string(lines[st.winNav.line])) == "" {
 		sayNVDA(a, tr(a, "blank"))
@@ -1353,11 +1353,11 @@ func winCopyCommand(a *announcer, st *nvdaState, t *winTree, cur int, cmd review
 	switch cmd {
 	case reviewMarkStart:
 		w.mark = &winMark{mode: mode, id: id, pos: pos}
-		sayNVDA(a, tr(a, "Start marked"))
+		messageNVDA(a, tr(a, "Start marked"))
 		return done
 	case reviewMoveToMark:
 		if !valid {
-			sayNVDA(a, tr(a, "No start marker set"))
+			reviewMessageNVDA(a, tr(a, "No start marker set"))
 			return done
 		}
 		w.line, w.offset = runeLinePos(text, m.pos)
@@ -1366,7 +1366,7 @@ func winCopyCommand(a *announcer, st *nvdaState, t *winTree, cur int, cmd review
 	}
 	switch {
 	case !valid, repeat && !m.pressed:
-		sayNVDA(a, tr(a, "No start marker set"))
+		messageNVDA(a, tr(a, "No start marker set"))
 		return done
 	case repeat:
 		s, e := min(m.pos, pos), min(max(m.pos, pos)+1, len(text))
@@ -1376,12 +1376,12 @@ func winCopyCommand(a *announcer, st *nvdaState, t *winTree, cur int, cmd review
 		}
 		return done
 	case m.pressed:
-		sayNVDA(a, tr(a, "Press twice to copy or reset the start marker"))
+		messageNVDA(a, tr(a, "Press twice to copy or reset the start marker"))
 		return done
 	}
 	s, e := min(m.pos, pos), min(max(m.pos, pos)+1, len(text))
 	if s >= e {
-		sayNVDA(a, tr(a, "No text to copy"))
+		messageNVDA(a, tr(a, "No text to copy"))
 		w.mark = nil
 		return done
 	}
@@ -1400,7 +1400,7 @@ func winCopyCommand(a *announcer, st *nvdaState, t *winTree, cur int, cmd review
 		t.setDocSel(s, e)
 		return done
 	}
-	sayNVDA(a, tr(a, "Can't select text, press twice to copy"))
+	messageNVDA(a, tr(a, "Can't select text, press twice to copy"))
 	return done
 }
 
@@ -1413,7 +1413,7 @@ func navToDocument(a *announcer, st *nvdaState) error {
 	}
 	root := slices.IndexFunc(buf.nodes, func(n vbufNode) bool { return n.parent < 0 })
 	if root < 0 {
-		sayNVDA(a, tr(a, "No objects inside"))
+		reviewMessageNVDA(a, tr(a, "No objects inside"))
 		return nil
 	}
 	st.winNav.inPage = true
