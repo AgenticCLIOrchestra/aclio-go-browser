@@ -1281,8 +1281,8 @@ func TestE2EVoiceOverCursorSamePageLink(t *testing.T) {
 }
 
 // voPage's images are 10x10, below Chrome's 16x16 for an image it annotates
-// (voimage.go). The one without alt text is skipped by the VoiceOver cursor
-// under Navigate Images' default, and alt="Logo", a name made of Chrome's
+// (voimage.go). The one without alt text has no src, so no URL tail to read:
+// the VoiceOver cursor skips it under Navigate Images' default, and alt="Logo", a name made of Chrome's
 // image stopwords, stays an "image" (TestE2EVoiceOverUnlabeledImage has
 // bigger ones).
 const voPage = `<!doctype html><title>Shop</title>
@@ -1290,7 +1290,7 @@ const voPage = `<!doctype html><title>Shop</title>
 <p>Fresh fruit daily. Order today.</p>
 <img alt="Logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E">
 <ul><li>Apples</li><li>Pears</li></ul>
-<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E">
+<img width="10" height="10">
 <a href="#top">Top</a>
 <button onclick="document.title = 'Clicked'" onpointerup="window.pointerUps = (window.pointerUps || 0) + 1" ondblclick="window.dblclicked = true">Go</button>`
 
