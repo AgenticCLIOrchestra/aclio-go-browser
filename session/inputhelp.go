@@ -371,12 +371,23 @@ func inInputHelpMode(st *nvdaState, f func()) bool {
 	}
 	switch st.before {
 	case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
-	default:
-		return false // from another mode (review), handled as before
+		st.mode, st.underInputHelp = st.before, true
+		f()
+		st.underInputHelp = false
+		st.before, st.mode = modeOf(st), action.NVDAModeInputHelp
+		return true
+	case action.NVDAModeReview:
+		// Over review mode: f runs in review mode over the browse or focus
+		// mode under it, as browse mode's focus handling does whatever the
+		// review cursor is doing, then input help goes back on over what f
+		// left.
+		unstack(st)
+		st.underInputHelp = true
+		f()
+		st.underInputHelp = false
+		stackOver(st)
+		st.mode = action.NVDAModeInputHelp
+		return true
 	}
-	st.mode, st.underInputHelp = st.before, true
-	f()
-	st.underInputHelp = false
-	st.before, st.mode = modeOf(st), action.NVDAModeInputHelp
-	return true
+	return false // from another mode, handled as before
 }
