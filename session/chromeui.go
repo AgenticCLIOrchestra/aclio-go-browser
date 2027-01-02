@@ -1958,18 +1958,32 @@ func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu
 		var did string
 		switch it.act {
 		case ctxCut:
-			did = fmt.Sprintf("which cut %q to the clipboard, leaving the field holding %q", r.Text, r.After)
-			if !changed {
-				did = "but the page cancelled the cut event, so the field's text stayed as it was (the clipboard has what the page put there, if anything)"
+			a2, unlock2 := omniboxLock(b)
+			got := a2.nvda.clipboard
+			unlock2()
+			if r.Cancelled {
+				did = "but the page cancelled the cut event, so Chrome cut nothing itself (the clipboard holds what the page put there, if anything)"
+				if r.After != r.Before {
+					did += fmt.Sprintf("; the field holds %q now", r.After)
+				}
+			} else {
+				did = fmt.Sprintf("which cut %q to the clipboard (it holds %q), leaving the field holding %q", r.Text, got, r.After)
 			}
 		case ctxUndo, ctxRedo:
-			verb := map[chromeMenuAction]string{ctxUndo: "undid the field's last edit", ctxRedo: "redid the field's last undone edit"}[it.act]
-			did = fmt.Sprintf("which %s: the field holds %q now", verb, r.After)
-			if !changed {
+			verb := map[chromeMenuAction]string{ctxUndo: "undid", ctxRedo: "redid"}[it.act]
+			switch {
+			case r.Moved:
+				did = fmt.Sprintf("which %s an edit in another field, as the frame's edit history does: focus moved to it, and it holds %q now", verb, r.After)
+			case changed:
+				did = fmt.Sprintf("which %s the field's last %sedit: the field holds %q now", verb, map[chromeMenuAction]string{ctxUndo: "", ctxRedo: "undone "}[it.act], r.After)
+			default:
 				did = fmt.Sprintf("but the field had nothing to %s, so nothing changed", strings.ToLower(name))
 			}
 		default:
 			did = fmt.Sprintf("which selected all of the field's text (%q)", r.After)
+		}
+		if r.Moved {
+			return report(fmt.Sprintf("Chrome's context menu: chose %s, %s.", name, did))
 		}
 		return report(fmt.Sprintf("Chrome's context menu: chose %s, %s; focus went back to the field.", name, did))
 	case ctxOpenLinkNewTab:
@@ -2083,6 +2097,11 @@ type contextEdit struct {
 	Text   string `json:"text"`
 	Before string `json:"before"`
 	After  string `json:"after"`
+	// Cancelled: the page cancelled the cut event. Moved: the command moved
+	// focus to another field (undo and redo act frame-wide), whose text is
+	// After.
+	Cancelled bool `json:"cancelled"`
+	Moved     bool `json:"moved"`
 }
 
 // contextMenuEdit is the menu's Cut, Undo, Redo or Select all (cmd: "cut",
@@ -2119,7 +2138,7 @@ func contextMenuEdit(b *Browser, cmd string) (contextEdit, error) {
 	}
 	r := out.Result.Value
 	processAnnouncements(b.announcer) // the clipboard entry the cut event queued, the field's changes
-	if cmd == "cut" && !r.OK && r.After != r.Before {
+	if cmd == "cut" && !r.OK && !r.Cancelled && r.After != r.Before {
 		// The cut command didn't run, the fallback deleted the selection: it
 		// goes on the clipboard as Chrome's cut would put it.
 		a, unlock := omniboxLock(b)
@@ -2134,29 +2153,44 @@ func contextMenuEdit(b *Browser, cmd string) (contextEdit, error) {
 // text itself, and Cut fires its own cancellable cut event, then deletes the
 // selection unless the page cancelled it.
 const editCommandJS = `(cmd) => {
-  let el = document.activeElement;
-  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
-  const plain = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
-  const value = () => {
-    try { return plain ? el.value : (el && el.isContentEditable ? el.innerText : ''); } catch (e) { return ''; }
+  const focused = () => {
+    let e = document.activeElement;
+    while (e && e.shadowRoot && e.shadowRoot.activeElement) e = e.shadowRoot.activeElement;
+    return e;
   };
+  let el = focused();
+  const isPlain = (e) => e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement;
+  const valueOf = (e) => {
+    try { return isPlain(e) ? e.value : (e && e.isContentEditable ? e.innerText : ''); } catch (x) { return ''; }
+  };
+  const plain = isPlain(el);
   let text = '';
   try {
     if (plain && el.selectionEnd > el.selectionStart) text = el.value.slice(el.selectionStart, el.selectionEnd);
   } catch (e) {}
   if (!text && !plain) text = String(getSelection() || '');
-  const before = value();
+  const before = valueOf(el);
+  const first = el;
+  let cancelled = false;
+  const onCut = (ev) => { if (ev.defaultPrevented) cancelled = true; };
+  window.addEventListener('cut', onCut);
   let ok = false;
   try { ok = document.execCommand(cmd); } catch (e) {}
+  window.removeEventListener('cut', onCut);
   if (!ok && cmd === 'selectAll' && plain) {
     try { el.select(); } catch (e) {}
   }
   if (!ok && cmd === 'cut' && el && text) {
     let go = true;
     try { go = el.dispatchEvent(new ClipboardEvent('cut', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true, composed: true })); } catch (e) {}
+    if (!go) cancelled = true;
     if (go) { try { document.execCommand('delete'); } catch (e) {} }
   }
-  return { ok, text, before, after: value() };
+  // Undo and redo act on the frame's whole edit stack: they may have changed
+  // another field and moved focus there.
+  const now = focused();
+  const moved = now !== first;
+  return { ok, text, before: moved ? '' : before, after: valueOf(now), cancelled, moved };
 }`
 
 // --- The Mac's menu, for VoiceOver ---
