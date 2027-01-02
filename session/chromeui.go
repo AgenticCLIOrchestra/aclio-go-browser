@@ -2025,16 +2025,24 @@ func runMenuEdit(b *Browser, act chromeMenuAction, how, name, clip string, bar b
 	case ctxPaste, ctxPastePlain:
 		// The clipboard holds plain text alone: PasteAndMatchStyle pastes
 		// it as Paste does.
-		pasted, err := contextMenuPaste(b, clip)
+		pasted, editable, err := contextMenuPaste(b, clip)
 		if err != nil {
 			return "", err
-		}
-		if echo != nil {
-			echo()
 		}
 		plain := ""
 		if act == ctxPastePlain {
 			plain = " as plain text"
+		}
+		switch {
+		case bar && !editable:
+			return how + "; focus isn't in an editable field, so nothing was inserted; focus stayed where it was in the page.", nil
+		case pasted && clip == "":
+			// Chrome's paste leaves the field alone when the clipboard holds
+			// no text (Editor::PasteAsPlainTextWithPasteboard).
+			return how + ", but the clipboard holds no text, so nothing was inserted; focus went back where it was in the page.", nil
+		}
+		if echo != nil {
+			echo()
 		}
 		switch {
 		case !pasted && act == ctxPaste:
@@ -2049,6 +2057,11 @@ func runMenuEdit(b *Browser, act chromeMenuAction, how, name, clip string, bar b
 		return "", err
 	}
 	changed := r.After != r.Before
+	if bar && !r.Field && !r.Moved && act != ctxSelectAll {
+		// The menu bar's item is enabled with no field focused: the command
+		// has nothing to act on.
+		return how + "; focus isn't in an editable field, so nothing changed; focus stayed where it was in the page.", nil
+	}
 	var did string
 	switch act {
 	case ctxCut:
@@ -2149,25 +2162,35 @@ const copySelectionJS = `(() => {
 // contextMenuPaste is the menu's Paste: a paste event with the clipboard's
 // text at the focused element, then, unless the page cancelled it, the text
 // inserted as Chrome's paste inserts it (beforeinput and input fire).
-// It reports whether the text went in.
-func contextMenuPaste(b *Browser, text string) (bool, error) {
+// It reports whether the page let the paste through (it didn't cancel it)
+// and whether focus was in an editable field. Nothing is inserted outside a
+// field, or when the clipboard holds no text (Chrome's paste then changes
+// nothing, and InsertText("") would delete the selection).
+func contextMenuPaste(b *Browser, text string) (pasted, editable bool, err error) {
 	v, err := b.active.Evaluate(pasteEventJS, text)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	if ok, _ := v.(bool); !ok {
-		return false, nil
+	m, _ := v.(map[string]any)
+	ok, _ := m["ok"].(bool)
+	editable, _ = m["editable"].(bool)
+	if !ok {
+		return false, editable, nil
 	}
-	return true, b.active.Keyboard().InsertText(text)
+	if text == "" || !editable {
+		return true, editable, nil
+	}
+	return true, editable, b.active.Keyboard().InsertText(text)
 }
 
 const pasteEventJS = `(text) => {
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
-  if (!el) return false;
+  if (!el) return { ok: false, editable: false };
+  const editable = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || !!el.isContentEditable;
   const dt = new DataTransfer();
   dt.setData('text/plain', text);
-  return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true, composed: true }));
+  return { ok: el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true, composed: true })), editable };
 }`
 
 // contextEdit is what an editing command the menu ran did: the selection it
