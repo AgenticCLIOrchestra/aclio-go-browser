@@ -1518,6 +1518,7 @@ func axState(n cdpAXNode) preset.AXState {
 			st.Modal = isBool && b
 		case "multiline":
 			st.Multiline = isBool && b
+			st.SingleLine = isBool && !b
 		case "editable":
 			st.Editable = isStr && str != "" && str != "false"
 		}

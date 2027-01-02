@@ -231,7 +231,8 @@ func richVbuf(a *announcer, editor int) (*vbuf, error) {
 // and shows no count in braille (Items cleared); no clickable state,
 // aria-current or placeholder, which only the buffer adds; and a button
 // that isn't editable in an editable parent (an address chip, NVDA #16631)
-// has its name as its content, its line's text too. Its level (from the
+// has its name as its content (said, not its text on the line: that stays
+// the object's text, for selection and character moves). Its level (from the
 // object's position info), role, states and description stay as they are.
 // The buffer, built for this, is changed in place: browse mode and
 // VoiceOver build their own.
@@ -255,13 +256,6 @@ func editorFields(buf *vbuf, ed int) {
 			continue
 		}
 		f.Content, f.ContentParts = f.Name, nil
-		for l := range buf.lines {
-			for j, s := range buf.lines[l].segs {
-				if s.node == i && s.field {
-					buf.lines[l].segs[j].text = f.Name
-				}
-			}
-		}
 	}
 }
 
@@ -274,7 +268,7 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 		return false
 	}
 	buf, err := richVbuf(a, a.last.NodeID)
-	if err != nil || a.last == nil {
+	if err != nil {
 		return false
 	}
 	ed, ok := buf.byBackend[a.last.NodeID]
@@ -408,7 +402,7 @@ func richSayAll(a *announcer) int {
 		return 0
 	}
 	buf, err := richVbuf(a, a.last.NodeID)
-	if err != nil || a.last == nil {
+	if err != nil {
 		return 0
 	}
 	ed, ok := buf.byBackend[a.last.NodeID]
@@ -716,7 +710,7 @@ func richTableKey(a *announcer, k key) string {
 		return notInCell()
 	}
 	buf, err := richVbuf(a, a.last.NodeID)
-	if err != nil || a.last == nil {
+	if err != nil {
 		return notInCell()
 	}
 	ed, ok := buf.byBackend[a.last.NodeID]

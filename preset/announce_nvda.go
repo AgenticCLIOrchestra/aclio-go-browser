@@ -1836,7 +1836,7 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 	// multi line as a contenteditable is, so IA2_STATE_MULTI_LINE
 	// (ax_platform_node_win.cc), which CDP doesn't report for it: NVDA's
 	// test_i7562 hears "section  multi line  editable".
-	if st.Multiline || genericEditorNVDA(e, r) {
+	if st.Multiline || genericEditorNVDA(e, r) && !e.state.SingleLine {
 		add(20, "multi line")
 	}
 	// An editable root web area (designMode="on"), combo box (an <input>

@@ -51,8 +51,8 @@ func TestEditorFields(t *testing.T) {
 			t.Errorf("node %d inside the editor kept the buffer's fields: %+v", i, f)
 		}
 	}
-	if f := buf.nodes[4].field; f.Content != "alice@example.com" || buf.lines[0].segs[0].text != "alice@example.com" {
-		t.Errorf("chip: content %q, line %q, want its name", f.Content, buf.lines[0].segs[0].text)
+	if f := buf.nodes[4].field; f.Content != "alice@example.com" || buf.lines[0].segs[0].text != "Alice" {
+		t.Errorf("chip: content %q, line %q, want its name said and its text kept as Alice", f.Content, buf.lines[0].segs[0].text)
 	}
 	if f := buf.nodes[5].field; f.Content != "Text" {
 		t.Errorf("editable button: content %q, want its text kept", f.Content)
