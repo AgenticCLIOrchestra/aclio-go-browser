@@ -451,13 +451,6 @@ func pressInField(b *Browser, key string, press func() error) error {
 	}
 	var vo *voiceOverCaret
 	k := parseKey(key)
-	if macPaste(k) {
-		// Command+V pastes the session's clipboard: what NVDA copied while a
-		// dialog froze the page goes on the page's first (syncClipboard).
-		a.mu.Lock()
-		syncClipboard(a)
-		a.mu.Unlock()
-	}
 	echoes, line := voiceOverKeyEchoes(k)
 	if echoes {
 		processAnnouncements(a)

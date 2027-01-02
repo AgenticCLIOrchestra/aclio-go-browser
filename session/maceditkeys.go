@@ -209,11 +209,6 @@ func macPageCommand(cmds []string) bool {
 	return len(cmds) == 1 && cmds[0] == "Copy"
 }
 
-// macPaste reports whether k is Command+V, the Edit menu's paste:.
-func macPaste(k key) bool {
-	return macEditingCommand(k) == "Paste"
-}
-
 // macEditKeyEdits reports whether k is one of the Edit menu's keys that
 // change a field's text: Command+Z (Undo), Shift+Command+Z (Redo),
 // Command+X (Cut) and Command+V (Paste). Command+C (Copy) changes nothing.
