@@ -69,12 +69,23 @@ type tabDoc struct {
 // mode, or the one it goes back to from sleep, input help, review or
 // one-key pass-through; "" for neither.
 func docMode(st *nvdaState) action.NVDAMode {
-	for _, m := range []action.NVDAMode{modeOf(st), st.before} {
+	for _, m := range []action.NVDAMode{modeOf(st), st.before, st.reviewBase} {
 		if m == action.NVDAModeBrowse || m == action.NVDAModeFocus {
 			return m
 		}
 	}
 	return ""
+}
+
+// setDocMode makes m the browse or focus mode NVDA goes back to from sleep,
+// input help, review or one-key pass-through: under review mode, when one
+// of the others was entered from it.
+func setDocMode(st *nvdaState, m action.NVDAMode) {
+	if st.before == action.NVDAModeReview {
+		st.reviewBase = m
+		return
+	}
+	st.before = m
 }
 
 // docOrigin identifies p's current document: its performance.timeOrigin,
@@ -147,7 +158,8 @@ func enterTabDoc(a *announcer, st *nvdaState, d tabDoc, was action.NVDAMode) {
 		st.mode, st.auto = d.mode, d.auto
 	default:
 		if docMode(st) != "" {
-			st.before, st.auto = d.mode, d.auto
+			setDocMode(st, d.mode)
+			st.auto = d.auto
 		}
 		return // asleep, reviewing, input help, a key passing through: nothing said
 	}

@@ -30,7 +30,7 @@ func enterSleep(a *announcer, st *nvdaState) {
 	if a != nil {
 		messageNVDA(a, tr(a, "Sleep mode on")) // said as it falls asleep
 	}
-	st.before = modeOf(st)
+	stackOver(st)
 	st.mode = action.NVDAModeSleep
 }
 
@@ -38,12 +38,7 @@ func enterSleep(a *announcer, st *nvdaState) {
 // focused element again (wakeFocus), or, when the active tab's document loaded
 // while asleep, handles that load as NVDA's first focus on it.
 func leaveSleep(a *announcer, st *nvdaState) {
-	st.mode = st.before
-	switch st.mode {
-	case "", action.NVDAModeSleep, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
-		st.mode = action.NVDAModeFocus
-	}
-	st.before = ""
+	unstack(st)
 	if a == nil {
 		return
 	}
@@ -78,14 +73,14 @@ func wakeFocus(a *announcer, from int) {
 		return
 	}
 	st := a.nvda
-	browse := modeOf(st) == action.NVDAModeBrowse
+	browse := baseMode(st) == action.NVDAModeBrowse // under review mode too
 	cut := len(a.said)
 	w := *fe
 	w.Refocus = true
 	a.last = nil // NVDA's focus gained, as on a focus event
 	announceFocusWith(a, &w, wakeSayNVDA, nil)
 	a.last = fe
-	if browse && modeOf(st) == action.NVDAModeFocus {
+	if browse && baseMode(st) == action.NVDAModeFocus {
 		cutOffNVDA(a, from, cut)
 	}
 }

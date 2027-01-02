@@ -720,6 +720,21 @@ func TestE2EInputHelp(t *testing.T) {
 		t.Errorf("NVDA+1 after the timer focus: mode %q, want focus", NVDAMode(b))
 	}
 
+	// The same over review mode over browse mode: the field's focus switches
+	// browse mode to focus mode under review, input help staying on.
+	browseStep(t, b, js(`document.activeElement.blur()`), nvdaMode(action.NVDAModeBrowse), press("Control+Home"), nvdaMode(action.NVDAModeReview), press("NVDA+1"))
+	nvda, _, _ = browseStep(t, b, js(`setTimeout(() => document.getElementById('q').focus(), 50)`), wait)
+	if want := []string{"main landmark", "Query", "edit", "blank", "(sound: focus mode)"}; !reflect.DeepEqual(nvda, want) {
+		t.Errorf("timer focus in input help over review: NVDA %q, want %q", nvda, want)
+	}
+	if NVDAMode(b) != action.NVDAModeInputHelp {
+		t.Errorf("timer focus in input help over review: mode %q, want input help still", NVDAMode(b))
+	}
+	browseStep(t, b, press("NVDA+1"))
+	if NVDAMode(b) != action.NVDAModeReview || b.nvda.before != action.NVDAModeFocus {
+		t.Errorf("NVDA+1 after the focus over review: mode %q over %q, want review over focus", NVDAMode(b), b.nvda.before)
+	}
+
 	// A page navigating by itself while input help is on is read as a page
 	// load: its sound, title and say all, input help staying on.
 	browseStep(t, b, js(`document.activeElement.blur()`), nvdaMode(action.NVDAModeBrowse), press("NVDA+1"))
@@ -786,6 +801,15 @@ func TestE2EReviewMode(t *testing.T) {
 	}
 	if keys() != "" {
 		t.Errorf("review keys reached the page: %q", keys())
+	}
+	// Sleep toggled in review mode keeps browse mode under it (sleep is the
+	// app module's sleepMode, not a mode of the tree interceptor): NVDA
+	// wakes in review mode, VoiceOver hearing nothing of it.
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode on"}) || len(vo) != 0 || NVDAMode(b) != action.NVDAModeSleep {
+		t.Errorf("sleep in review mode: NVDA %q, VoiceOver %q, mode %q", nvda, vo, NVDAMode(b))
+	}
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Shift+S")); len(nvda) == 0 || nvda[0] != "Sleep mode off" || len(vo) != 0 || NVDAMode(b) != action.NVDAModeReview {
+		t.Errorf("waking in review mode: NVDA %q, VoiceOver %q, mode %q", nvda, vo, NVDAMode(b))
 	}
 	// The browse mode cursor stayed at the top: H, a browse mode key here,
 	// finds the second heading next, and the review cursor follows it.

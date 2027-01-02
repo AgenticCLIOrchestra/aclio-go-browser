@@ -19,9 +19,7 @@ import (
 // says "input help on. Press NVDA+1 again to turn it off." a is nil when b
 // doesn't announce.
 func enterInputHelp(a *announcer, st *nvdaState) {
-	if modeOf(st) != action.NVDAModeInputHelp {
-		st.before = modeOf(st)
-	}
+	stackOver(st)
 	st.mode = action.NVDAModeInputHelp
 	if a != nil {
 		messageNVDA(a, nvdalocale.TNamed(localeOf(a), "", "input help on. Press {gestureKeys} again to turn it off.",
@@ -32,11 +30,7 @@ func enterInputHelp(a *announcer, st *nvdaState) {
 // leaveInputHelp turns input help off, back in the mode NVDA was in. NVDA
 // says "input help off".
 func leaveInputHelp(a *announcer, st *nvdaState) {
-	st.mode = st.before
-	if st.mode == action.NVDAModeInputHelp || st.mode == action.NVDAModeOneKeyPass {
-		st.mode = action.NVDAModeFocus
-	}
-	st.before = ""
+	unstack(st)
 	if a != nil {
 		messageNVDA(a, tr(a, "input help off"))
 	}
@@ -363,7 +357,7 @@ func inputHelpCharacter(k key) string {
 }
 
 // inInputHelpMode runs f in the mode under input help, when st is in input
-// help from focus, browse or native selection mode, and reports whether it
+// help from focus, browse, native selection or review mode, and reports whether it
 // did. It then turns input help back on, over the mode f left NVDA in. This
 // is how input help handles a focus change or a page load that the page
 // makes: NVDA's input help catches only key presses (inputCore's
@@ -377,12 +371,23 @@ func inInputHelpMode(st *nvdaState, f func()) bool {
 	}
 	switch st.before {
 	case action.NVDAModeFocus, action.NVDAModeBrowse, action.NVDAModeNativeSelection:
-	default:
-		return false // from another mode (review), handled as before
+		st.mode, st.underInputHelp = st.before, true
+		f()
+		st.underInputHelp = false
+		st.before, st.mode = modeOf(st), action.NVDAModeInputHelp
+		return true
+	case action.NVDAModeReview:
+		// Over review mode: f runs in review mode over the browse or focus
+		// mode under it, as browse mode's focus handling does whatever the
+		// review cursor is doing, then input help goes back on over what f
+		// left.
+		unstack(st)
+		st.underInputHelp = true
+		f()
+		st.underInputHelp = false
+		stackOver(st)
+		st.mode = action.NVDAModeInputHelp
+		return true
 	}
-	st.mode, st.underInputHelp = st.before, true
-	f()
-	st.underInputHelp = false
-	st.before, st.mode = modeOf(st), action.NVDAModeInputHelp
-	return true
+	return false // not in input help
 }

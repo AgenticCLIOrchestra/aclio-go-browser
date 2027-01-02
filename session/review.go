@@ -140,12 +140,59 @@ func enterReview(a *announcer, st *nvdaState) {
 // review cursor stays in document review.
 func leaveReview(st *nvdaState) {
 	st.mode = st.before
+	if st.mode == action.NVDAModeReview {
+		st.mode = st.reviewBase // from sleep, input help or pass-through over review mode
+	}
+	st.reviewBase = ""
 	switch st.mode {
 	case "", action.NVDAModeReview, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
 		st.mode = action.NVDAModeFocus
 	}
 	st.before = ""
 	st.inReview = false
+}
+
+// stackOver keeps the mode to go back to as sleep, input help or one-key
+// pass-through is entered, just before st.mode is set to it: the mode NVDA
+// is in, or, from review mode, Review, the browse or focus mode under it
+// kept as reviewBase. From one of those three, what it goes back to stays,
+// so none of them is ever gone back to. In NVDA they aren't modes (sleep is
+// the app module's sleepMode, input help inputCore's isInputHelpActive,
+// pass-through one key's), and none changes the tree interceptor's
+// passThrough, browse or focus mode.
+func stackOver(st *nvdaState) {
+	switch m := modeOf(st); m {
+	case action.NVDAModeSleep, action.NVDAModeInputHelp, action.NVDAModeOneKeyPass:
+	case action.NVDAModeReview:
+		st.reviewBase, st.before = st.before, m
+	default:
+		st.before = m
+	}
+}
+
+// unstack leaves sleep, input help or one-key pass-through for the mode
+// stackOver kept: review mode, back over the browse or focus mode it was
+// over, or that mode, focus mode for none.
+func unstack(st *nvdaState) {
+	st.mode, st.before = st.before, ""
+	switch st.mode {
+	case action.NVDAModeReview:
+		st.before, st.reviewBase = st.reviewBase, ""
+	case "", action.NVDAModeSleep, action.NVDAModeOneKeyPass, action.NVDAModeInputHelp:
+		st.mode = action.NVDAModeFocus
+	}
+}
+
+// baseMode is NVDA's mode, in review mode the browse or focus mode under
+// it (the tree interceptor's passThrough).
+func baseMode(st *nvdaState) action.NVDAMode {
+	if modeOf(st) == action.NVDAModeReview {
+		if st.before == "" {
+			return action.NVDAModeFocus
+		}
+		return st.before
+	}
+	return modeOf(st)
 }
 
 // reviewCommand is one of NVDA's review cursor and object navigation

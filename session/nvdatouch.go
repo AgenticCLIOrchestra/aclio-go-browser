@@ -159,6 +159,9 @@ func nvdaTouchInBrowse(a *announcer, st *nvdaState) bool {
 	switch m {
 	case action.NVDAModeReview, action.NVDAModeInputHelp, action.NVDAModeOneKeyPass, action.NVDAModeSleep:
 		m = st.before
+		if m == action.NVDAModeReview {
+			m = st.reviewBase // asleep, … over review mode
+		}
 	}
 	return m == action.NVDAModeBrowse && a != nil && a.cdp != nil && a.page != nil && !st.noDoc
 }
@@ -587,7 +590,7 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 	// mode NVDA is in (one-key pass-through is the keyboard's alone).
 	pass := mode == action.NVDAModeOneKeyPass
 	if pass {
-		st.mode, st.before = st.before, ""
+		unstack(st)
 	}
 	st.touchKey = true
 	a.mu.Unlock()
@@ -597,7 +600,8 @@ func nvdaTouchGesture(b *Browser, g action.NVDATouchGestureName, p *action.Point
 	locked = true
 	st.touchKey = false
 	if pass {
-		st.before, st.mode = modeOf(st), action.NVDAModeOneKeyPass
+		stackOver(st)
+		st.mode = action.NVDAModeOneKeyPass
 	}
 	if err != nil {
 		return nil, err

@@ -102,7 +102,13 @@ type nvdaState struct {
 	auto bool
 	// before is the mode to go back to once one-key pass-through has let
 	// its key through, input help is turned off or review mode is left.
-	before action.NVDAMode
+	// Sleep, input help and one-key pass-through entered from review mode
+	// have Review as before, and reviewBase is then the browse or focus
+	// mode under review mode, which they go back to with it (stackOver,
+	// unstack): in NVDA none of them is a mode, and none changes the tree
+	// interceptor's passThrough.
+	before     action.NVDAMode
+	reviewBase action.NVDAMode
 	// inReview is set while in review mode, also while its other keys are
 	// handled as in the mode NVDA was in.
 	inReview bool
@@ -478,9 +484,7 @@ func modeOf(st *nvdaState) action.NVDAMode {
 // through" (globalCommands.script_passNextKeyThrough). a is nil when b
 // doesn't announce.
 func enterPassThrough(a *announcer, st *nvdaState) {
-	if modeOf(st) != action.NVDAModeOneKeyPass {
-		st.before = modeOf(st)
-	}
+	stackOver(st)
 	st.mode = action.NVDAModeOneKeyPass
 	if a != nil {
 		messageNVDA(a, tr(a, "Pass next key through"))
@@ -490,11 +494,7 @@ func enterPassThrough(a *announcer, st *nvdaState) {
 // passThroughDone ends one-key pass-through after its key, back in the mode
 // NVDA was in before (with whether NVDA had entered it by itself).
 func passThroughDone(st *nvdaState) {
-	st.mode = st.before
-	if st.mode == action.NVDAModeOneKeyPass {
-		st.mode = action.NVDAModeFocus
-	}
-	st.before = ""
+	unstack(st)
 }
 
 // clearTabOff forgets that Tab left the page (tabOffNVDA): NVDA's focus is in

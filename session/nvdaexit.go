@@ -100,7 +100,7 @@ func exitNVDA(a *announcer) string {
 	// No NVDA from here on: asleep to every check of the mode, and
 	// silenced (speakUtterances) where sleep mode still speaks.
 	st.exited = true
-	st.mode, st.before, st.auto, st.inReview, st.native = action.NVDAModeSleep, "", false, false, false
+	st.mode, st.before, st.reviewBase, st.auto, st.inReview, st.native = action.NVDAModeSleep, "", "", false, false, false
 	st.braille = nvdaBrailleState{}
 	return saved
 }

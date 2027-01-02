@@ -153,6 +153,8 @@ func leaveNoDoc(a *announcer, st *nvdaState) {
 		st.mode, st.auto = m, false
 	case st.before == action.NVDAModeFocus:
 		st.before, st.auto = m, false // asleep, reviewing, …: the mode NVDA goes back to
+	case st.before == action.NVDAModeReview && st.reviewBase == action.NVDAModeFocus:
+		st.reviewBase, st.auto = m, false // asleep, … over review mode
 	}
 }
 
@@ -186,7 +188,8 @@ func enterTabNoDoc(a *announcer, st *nvdaState, was action.NVDAMode) {
 		st.mode, st.auto = action.NVDAModeFocus, false
 	default:
 		if docMode(st) != "" {
-			st.before, st.auto = action.NVDAModeFocus, false
+			setDocMode(st, action.NVDAModeFocus)
+			st.auto = false
 		}
 		return // asleep, reviewing, input help, a key passing through: nothing said
 	}
