@@ -1184,7 +1184,7 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 			}
 			return fmt.Sprintf("VoiceOver pressed the print preview's %s pop-up button (%q), which opens its menu of printers; that menu isn't simulated, so nothing is said.", printPreviewWords(jd).destination, printPreviewWords(jd).printer), false, false
 		case preview && it.control == jsCancel:
-			return "VoiceOver pressed Cancel: Chrome closed its print preview without printing, and focus went back to the page.", false, true
+			return "VoiceOver pressed Cancel: Chrome closed its print preview " + printPreviewClosedWithout(jd) + ", and focus went back to the page.", false, true
 		case preview:
 			return "VoiceOver pressed " + printPreviewPressed(jd), true, true
 		case chooser && jd.goTo:
