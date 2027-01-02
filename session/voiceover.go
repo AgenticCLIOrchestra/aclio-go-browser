@@ -441,6 +441,15 @@ const (
 	voSoundBlank = "(sound: blank area)"
 	// voSoundBoundary is played when the cursor can't move past an edge.
 	voSoundBoundary = "(sound: boundary)"
+	// voSoundWrap is played, with Allow cursor wrapping on, as the cursor
+	// wraps from the last item to the first or the first to the last, in
+	// place of voSoundBoundary and before the item it lands on (Apple's
+	// Getting Started guide, Navigating Content: "You hear cues when you
+	// wrap to the next line, or wrap from top to bottom or from bottom to
+	// top"; AppleVis: "a nice wrapping sound effect as it wraps"). Medium
+	// confidence that it plays with Chrome, low on what it sounds like:
+	// Apple doesn't name it.
+	voSoundWrap = "(sound: wrap)"
 	// voSoundInteract / voSoundStopInteracting are played on starting /
 	// stopping interaction (VO-Shift-Down / VO-Shift-Up), before what is
 	// said.
@@ -4847,7 +4856,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 				sayVO(a, voSoundBoundary)
 				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item of the web page: it didn't move (%s). %s", edge, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled))
 			}
-			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item of the web page: it wrapped around (cursor wrapping is on). ", edge)
+			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item of the web page: it wrapped around (%s). ", edge, voWrapCue(a))
 		}
 		if s := stops[next]; s.end {
 			if err := voSayGroupEnd(a, cur, t, s.n); err != nil {
@@ -4903,7 +4912,7 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 				sayVO(a, voSoundBoundary)
 				return msg(fmt.Sprintf("The VoiceOver cursor is at the %s item here: it didn't move (%s). %s", edge, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled))
 			}
-			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item here: it wrapped around (cursor wrapping is on). ", edge)
+			wrapped = fmt.Sprintf("The VoiceOver cursor was at the %s item here: it wrapped around (%s). ", edge, voWrapCue(a))
 		}
 		if err := moveTo(level[next]); err != nil {
 			return nil, err
@@ -5175,12 +5184,16 @@ func voCursorKey(a *announcer, k key) (*string, error) {
 			sayVO(a, voSoundBoundary)
 			return msg(fmt.Sprintf("There is no group %s the VoiceOver cursor on the screen: it didn't move (%s). %s", dir, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled))
 		}
+		cue := ""
+		if wrapped {
+			cue = voWrapCue(a) // before the group is said
+		}
 		if err := moveTo(n); err != nil {
 			return nil, err
 		}
 		if wrapped {
 			edge := map[bool]string{true: "last", false: "first"}[down]
-			return msg(fmt.Sprintf("The VoiceOver cursor was at the %s group on the screen: it wrapped around (cursor wrapping is on). %s%s", edge, onGroup(n), voHandled))
+			return msg(fmt.Sprintf("The VoiceOver cursor was at the %s group on the screen: it wrapped around (%s). %s%s", edge, cue, onGroup(n), voHandled))
 		}
 		return msg(fmt.Sprintf("VoiceOver moved its cursor to the group %s, by its place on the screen (it navigates by grouping items). %s%s", dir, onGroup(n), voHandled))
 	case plainMods && (k.base == "ArrowUp" || k.base == "ArrowDown"):
@@ -6449,6 +6462,7 @@ var voWords = map[string]string{
 	"soundHelpNotFound":    "Not found: VoiceOver found nothing",
 	"soundHelpBlank":       "Blank area: there is no item where you touched the trackpad",
 	"soundHelpBoundary":    "Boundary: there is no more content in that direction",
+	"soundHelpWrap":        "Wrap: the cursor wrapped around, from the last item to the first or the first to the last",
 	"soundHelpInteract":    "Interact: you started interacting with an item",
 	"soundHelpStopInter":   "Stop interacting: you stopped interacting with an item",
 	"soundHelpSecure":      "Secure character: you typed a character into a password field",

@@ -263,7 +263,7 @@ type Preset struct {
     VoiceOverGrouping preset.VoiceOverGrouping // Navigation > "Grouping behavior": "standard" (default, low confidence), "bookend groups", "announce groups", "ignore groups" (no stop on a group; tables still need VO+Shift+ArrowDown)
     VoiceOverCursorTrackingOff bool // "Synchronize keyboard focus and VoiceOver cursor" off: each tab starts with cursor tracking off (on by default)
     VoiceOverMousePointer preset.VoiceOverMousePointer // Navigation > "Mouse pointer": "ignores" (default), "follows" (the pointer goes to each cursor item), "moves" (a hover moves the cursor)
-    VoiceOverCursorWrapping bool // "Allow cursor wrapping" on: VO+ArrowRight / VO+ArrowLeft past the last / first item go to the first / last; VO+ArrowDown / VO+ArrowUp likewise when navigating by grouping items (off by default)
+    VoiceOverCursorWrapping bool // "Allow cursor wrapping" on: VO+ArrowRight / VO+ArrowLeft past the last / first item go to the first / last; VO+ArrowDown / VO+ArrowUp likewise when navigating by grouping items; "(sound: wrap)" before the item, not the boundary sound (off by default)
     VoiceOverSkipRedundantLabels bool // "Skip redundant labels" on: a control's name VoiceOver just said is left out (off by default)
     VoiceOverTabInteractOff bool // "Automatically interact when using tab key" off: Tab to a slider, stepper, splitter or text field only focuses it, with no interaction (on by default, as Apple's vo2753 says)
     VoiceOverFastSearching bool // "Enable fast searching" on: Command+letter jumps to the next item starting with the letter, with Shift the previous (off by default)
@@ -718,7 +718,17 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   - **Allow cursor wrapping** (`Preset.VoiceOverCursorWrapping`, off by default): VO+ArrowRight on the last item of
     the page goes to the first, VO+ArrowLeft on the first to the last (VO+Shift+ArrowRight / VO+Shift+ArrowLeft
     likewise at their level; VO+ArrowDown / VO+ArrowUp past the last / first group when navigating by grouping
-    items), with no `(sound: boundary)`.
+    items; in Chrome's window, among its items, the tab strip's tabs and the toolbar's controls too), with no
+    `(sound: boundary)`: VoiceOver plays `(sound: wrap)` in its place, before the item it lands on (before "end of
+    list" / "end of table" when that is the stop it lands on), and the result says so next to "it wrapped around".
+    Apple's [Getting Started guide, Navigating Content](https://www.apple.com/uk/voiceover/info/guide/_1133.html):
+    with wrapping on VoiceOver "treats the items in a window as a continuous loop … You hear cues when you wrap to the
+    next line, or wrap from top to bottom or from bottom to top"; a VoiceOver user on
+    [AppleVis](https://www.applevis.com/blog/yo-human-tweaking-my-mac-accessing-life-adaptive-technology): it "makes
+    a nice wrapping sound effect as it wraps"; Apple's [current page on the
+    option](https://support.apple.com/guide/voiceover/cursor-tracking-and-wrapping-vo15534/mac) doesn't mention the
+    sound. Medium confidence that the cue plays with Chrome, low on what it sounds like (Apple doesn't name it).
+    "Mute sound effects" (`VoiceOverMuteSounds`) silences it as it does the boundary sound. NVDA is unchanged.
   - **Synchronize keyboard focus and VoiceOver cursor** (`Preset.VoiceOverCursorTrackingOff` turns it off; on by
     default): each tab's cursor starts with cursor tracking off, as VO+Shift+Fn+F3 turns it off (which turns it on
     again, "Cursor tracking on").
@@ -1788,6 +1798,7 @@ in `Browse`, `Sleep` and every other mode as in `Focus`.
   sound effects. This option doesn't affect VoiceOver speech") go in its feed as NVDA's sounds do, `(sound: …)`,
   VoiceOver's alone: `(sound: not found)` when nothing is found, `(sound: boundary)` when the cursor can't move
   past an edge (the page's first or last item, a text field's first or last line, a table's edge), `(sound:
+  wrap)` in its place as the cursor wraps round with Allow cursor wrapping on, `(sound:
   interact)` and `(sound: stop interacting)` before what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, `(sound:
   secure character)` for each character typed into a password field, where no character is spoken (TetraLogical,
   macOS 15.5 with Chrome 139: "instead a noise indicates this is secure information"; none with typing echo
@@ -3986,7 +3997,7 @@ kept in one table (`voCommandTable`), medium to low confidence.
   nothing is said, the cursor stays and the result says so. Commands runs VO+H+H, Keyboard Help VO+K. **Sounds Help** is
   a submenu (Return, Space or ArrowRight opens it, saying "Sounds Help", its item count and the first item; ArrowLeft goes back,
   Escape or Fn+Tab closes the menu): one item for each sound VoiceOver plays here, its name and what it marks ("Boundary:
-  there is no more content in that direction"; not found, blank area, boundary, interact, stop interacting, secure
+  there is no more content in that direction"; not found, blank area, boundary, wrap, interact, stop interacting, secure
   character, alert, rotor click, then the Play Tone tones for links, capitals, deletions, attributes, misspellings,
   spaces, indentation, progress, status and rows, the page loading tone and Quick Nav on / off), and Return or Space
   plays the selected sound ("(sound: boundary)") and closes the menu. Apple publishes neither the sounds' list nor its

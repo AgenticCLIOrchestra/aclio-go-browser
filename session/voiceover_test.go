@@ -3729,7 +3729,7 @@ func TestVoHelpSoundsList(t *testing.T) {
 		}
 		seen[s.sound] = true
 	}
-	for _, s := range []string{voSoundNotFound, voSoundBlank, voSoundBoundary, voSoundInteract, voSoundStopInteracting, voSoundSecureCharacter, voSoundAlert, voSoundRotor, voAttributeTone, voProgressTone, voStatusTone, voRowsTone, voLinkTone, voDeleteTone, voCapitalTone, voMisspelledTone, voSpacesTone, voWords["pageLoadingTone"], voWords["quickNavOnTone"], voWords["quickNavOffTone"]} {
+	for _, s := range []string{voSoundNotFound, voSoundBlank, voSoundBoundary, voSoundWrap, voSoundInteract, voSoundStopInteracting, voSoundSecureCharacter, voSoundAlert, voSoundRotor, voAttributeTone, voProgressTone, voStatusTone, voRowsTone, voLinkTone, voDeleteTone, voCapitalTone, voMisspelledTone, voSpacesTone, voWords["pageLoadingTone"], voWords["quickNavOnTone"], voWords["quickNavOffTone"]} {
 		if !seen[s] {
 			t.Errorf("Sounds Help lacks %q", s)
 		}

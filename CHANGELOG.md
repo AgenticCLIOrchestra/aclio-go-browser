@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.470.0] - 2027-01-02
+
+### Added
+- VoiceOver (Mac): with Allow cursor wrapping on (`Preset.VoiceOverCursorWrapping`), each wrap now plays VoiceOver's wrap sound, `(sound: wrap)`, in place of the boundary sound. It comes before the item the cursor lands on, or before "end of list" / "end of table" when the wrap lands on that stop. Before, VoiceOver said only the new item: a user at the end of the page who pressed VO+ArrowRight heard "Top", "heading level 1" with nothing to say they were back at the top, and only the result text mentioned the wrap.
+  - It plays wherever the cursor wraps: VO+ArrowRight / VO+ArrowLeft, VO+Shift+ArrowRight / VO+Shift+ArrowLeft, VO+ArrowDown / VO+ArrowUp when navigating by grouping items, and among the items of Chrome's window, the tab strip and the toolbar.
+  - Apple's [Getting Started guide, Navigating Content](https://www.apple.com/uk/voiceover/info/guide/_1133.html): with wrapping on, VoiceOver "treats the items in a window as a continuous loop … You hear cues when you wrap to the next line, or wrap from top to bottom or from bottom to top". A VoiceOver user on [AppleVis](https://www.applevis.com/blog/yo-human-tweaking-my-mac-accessing-life-adaptive-technology) says it "makes a nice wrapping sound effect as it wraps". Medium confidence that it plays with Chrome, low on what it sounds like, as Apple doesn't name it.
+  - Sound > "Mute sound effects" (`VoiceOverMuteSounds`) silences it, as it does the other sounds. After "it wrapped around", the result says whether VoiceOver played the wrap sound or, with sound effects muted, played none.
+  - Sounds Help lists it after Boundary ("Wrap: the cursor wrapped around, from the last item to the first or the first to the last"), so it has 22 items.
+  - NVDA is unchanged.
+- Code: `voSoundWrap` (`session/voiceover.go`) and `voWrapCue` (`session/vonav.go`).
+- Docs: the README's Allow cursor wrapping, Sounds and Sounds Help paragraphs and the `VoiceOverCursorWrapping` field comment, agent/SCREEN_READER.md, and the agent's preset line.
+- Tests: `TestE2EVoiceOverNavigationSettings` expects the cue on each wrap and checks that NVDA hears nothing; a new case has sound effects muted. New `TestE2EVoiceOverChromeWindowWrapping`. `TestVoHelpSoundsList` and `TestE2EVoiceOverHelpMenus` are updated.
+
 ## [0.469.0] - 2027-01-02
 
 ### Added
@@ -6813,6 +6826,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.470.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.469.0...v0.470.0
 [0.469.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.5...v0.469.0
 [0.468.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.4...v0.468.5
 [0.468.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.3...v0.468.4

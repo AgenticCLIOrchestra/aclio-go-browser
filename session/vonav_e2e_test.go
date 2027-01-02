@@ -42,9 +42,13 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 			SetVoiceOverHints(b, false)
 			set(b)
 			for i, s := range steps {
-				_, vo, results := browseStep(t, b, press(s.key))
+				nvda, vo, results := browseStep(t, b, press(s.key))
 				if !reflect.DeepEqual(vo, s.vo) {
 					t.Errorf("step %d, %s: VoiceOver %q, want %q (%q)", i+1, s.key, vo, s.vo, results)
+				}
+				// Wrapping moves the cursor onto no field: NVDA hears nothing.
+				if strings.Contains(name, "cursor wrapping") && len(nvda) != 0 {
+					t.Errorf("step %d, %s: NVDA %q, want nothing (VO keys never reach it)", i+1, s.key, nvda)
 				}
 			}
 		})
@@ -75,7 +79,20 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		// Tables always require interaction.
 		{"VO+ArrowRight", []string{"Email"}},
 	})
+	// Cursor wrapping: the wrap sound before the item landed on, never the
+	// boundary sound.
 	run("cursor wrapping", func(b *Browser) { SetVoiceOverCursorWrapping(b, true) }, []step{
+		{"VO+Shift+End", []string{"End"}},
+		{"VO+ArrowRight", []string{voSoundWrap, "Top", "heading level 1"}},
+		{"VO+ArrowLeft", []string{voSoundWrap, "End"}},
+		{"VO+Shift+ArrowRight", []string{voSoundWrap, "Top", "heading level 1"}},
+		{"VO+Shift+ArrowLeft", []string{voSoundWrap, "End"}},
+	})
+	// Sound > "Mute sound effects" silences the wrap sound too.
+	run("cursor wrapping, sound effects muted", func(b *Browser) {
+		SetVoiceOverCursorWrapping(b, true)
+		SetVoiceOverMuteSounds(b, true)
+	}, []step{
 		{"VO+Shift+End", []string{"End"}},
 		{"VO+ArrowRight", []string{"Top", "heading level 1"}},
 		{"VO+ArrowLeft", []string{"End"}},
@@ -86,9 +103,12 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		SetVoiceOverNavigateBy(b, preset.VoiceOverNavigateGrouping)
 		SetVoiceOverCursorWrapping(b, true)
 		browseStep(t, b, press("VO+Shift+End"))
-		_, vo, results := browseStep(t, b, press("VO+ArrowDown"))
-		if len(vo) == 0 || vo[0] == voSoundBoundary || !strings.Contains(strings.Join(results, " "), "wrapped around") {
-			t.Errorf("VO+ArrowDown past the last group: VoiceOver %q (%q), want a wrap", vo, results)
+		nvda, vo, results := browseStep(t, b, press("VO+ArrowDown"))
+		if len(vo) < 2 || vo[0] != voSoundWrap || slices.Contains(vo, voSoundBoundary) || !strings.Contains(strings.Join(results, " "), "wrapped around") || !strings.Contains(strings.Join(results, " "), "wrap sound") {
+			t.Errorf("VO+ArrowDown past the last group: VoiceOver %q (%q), want the wrap sound, then the group", vo, results)
+		}
+		if len(nvda) != 0 {
+			t.Errorf("VO+ArrowDown past the last group: NVDA %q, want nothing", nvda)
 		}
 	})
 	run("no cursor wrapping", func(*Browser) {}, []step{

@@ -627,6 +627,7 @@ var voSoundsHelpSounds = []struct{ word, sound string }{
 	{"soundHelpNotFound", voSoundNotFound},
 	{"soundHelpBlank", voSoundBlank},
 	{"soundHelpBoundary", voSoundBoundary},
+	{"soundHelpWrap", voSoundWrap},
 	{"soundHelpInteract", voSoundInteract},
 	{"soundHelpStopInter", voSoundStopInteracting},
 	{"soundHelpSecure", voSoundSecureCharacter},

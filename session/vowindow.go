@@ -409,7 +409,7 @@ func voWindowStep(a *announcer, w *voWindow, forward bool) (string, error) {
 			sayVO(a, voSoundBoundary)
 			return fmt.Sprintf("VoiceOver's cursor is on the %s item of %s: it didn't move (%s). %s", edge, where, voSoundPhrase(a, "VoiceOver plays its boundary sound", "VoiceOver says nothing"), voHandled), nil
 		}
-		wrapped = fmt.Sprintf("VoiceOver's cursor was on the %s item of %s: it wrapped around (cursor wrapping is on). ", edge, where)
+		wrapped = fmt.Sprintf("VoiceOver's cursor was on the %s item of %s: it wrapped around (%s). ", edge, where, voWrapCue(a))
 	}
 	switch {
 	case w.in && w.part == voWinTabs:
