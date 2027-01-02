@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.468.0] - 2027-01-02
+
+### Added
+- NVDA: Chrome's Windows app and context menus now run Print..., Cut, Undo, Redo, Paste as plain text and Select all. Before, choosing one closed the menu and the result said it "isn't simulated", so a blind tester who picked Print... or Cut heard the menu close, found nothing happened, and could falsely report the feature broken.
+  - Print... (the app menu's, the page's and the selection's context menu's) opens Chrome's print preview as Control+P does (`requestPrintPreview`). NVDA says "Print", "dialog", "Print", "button", and focus comes back to the document when the dialog closes. No key reaches the page, so a page cancelling Control+P's keydown doesn't stop it. The result starts "Chrome's app menu: chose Print..., and Chrome opened its print preview" (or "Chrome's context menu: …"); `printPreviewResult` names the menu.
+  - A text field's Cut, Undo, Redo and Select all run Chrome's editing commands on the focused field, as their keys do (`WebContents::Cut`, `Undo`, `Redo`, `SelectAll`: `document.execCommand`, run with a user gesture). Cut fires a trusted `cut` event the page can cancel; unless it does, the selection goes on the clipboard NVDA+C reads and is deleted. Paste as plain text pastes as Paste does (a cancellable `paste` event, then the text inserted), since the clipboard holds plain text alone. Focus goes back to the field, which NVDA says as focus returning to the document. It then hears the change through its usual auto select detection, as after the keys: "selection removed" after Cut, "apple pie selected" after Select all or Undo. The result says what happened ("chose Cut, which cut "apple pie" to the clipboard, …"; "the page cancelled the cut event"; "the field had nothing to undo").
+  - The remaining items (Save as, Cast, Lens, View page source, Inspect, New window, …) still say they aren't simulated.
+- Evidence: NVDA's source has nothing that speaks a menu's Cut, Undo or Select all specially, so NVDA hears them through its editable text events, as after the keys. The chromium reference holds no `RenderViewContextMenu` sources, so the menu commands are taken to behave as their keys do. Medium confidence.
+- VoiceOver: unchanged. The Mac's context menu (VO+Shift+M), which shares the items, keeps Print…, Undo, Redo, Cut, Paste and Match Style and Select All not simulated, with the same results (`winOnlyActs`). The print preview is shared, so NVDA's menu opening it makes VoiceOver speak the dialog exactly as after Control+P ("Print", "dialog", "Print", "button"). A field the Windows menu edits is heard by VoiceOver as it hears any change the page makes to it.
+- Code: `ctxPrint`, `ctxCut`, `ctxUndo`, `ctxRedo`, `ctxPastePlain`, `ctxSelectAll` and `winOnlyActs` in `session/chromeui.go`, with the new `contextMenuEdit` / `editCommandJS`. `chromeMenuKey`'s result no longer adds a space for an empty message.
+- Docs: the README's context menu, app menu, "Chrome's print preview" and VO+Shift+M paragraphs, and agent/SCREEN_READER.md.
+- Tests: `TestChromeUI` checks the menus' new actions, Print... from the app menu and both context menus, and the Mac menu's unchanged results. `TestPrintPreview`'s new "Windows menus" case opens the dialog from the app menu (over the toolbar) and from the page's context menu, with the same speech as Control+P. `TestE2EChromeContextMenu` checks Print... (both readers' dialog speech) and a field's Cut (clipboard, NVDA+C), Paste, Select all, Undo and a cancelled cut. `TestE2EChromeAppMenu` checks Print... and that the page gets no key of it. `TestE2EPrintDialog` opens the dialog from both menus, with the page cancelling Control+P.
+
 ## [0.467.0] - 2027-01-02
 
 ### Added

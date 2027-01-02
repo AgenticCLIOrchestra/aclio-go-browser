@@ -86,7 +86,10 @@ import (
 // opens it as Control+P does, the page getting the keydown first; so does
 // File > "Print…" in the VO+M menu bar (vomenubar.go), the page getting no
 // key. Both readers share one dialog, so NVDA hears it opened either way too
-// (after Command+P, where before NVDA heard nothing of the key).
+// (after Command+P, where before NVDA heard nothing of the key). Windows'
+// app menu and page and selection context menus' Print... (chromeui.go,
+// NVDA's) open it too, the page getting no key, VoiceOver hearing it as
+// after Control+P.
 //
 // The dialog is shared with NVDA, so by default VoiceOver hears Windows'
 // version of it: the destination ("Microsoft Print to PDF", Windows' own
@@ -242,8 +245,9 @@ func installPrintPreview(b *Browser) error {
 }
 
 // requestPrintPreview is IDC_PRINT, asked for by how: "Control+P" or
-// "Command+P" (the page having let the key through), or printMenuItem (the
-// VO+M menu bar's File > Print…). The print preview opens once the action is
+// "Command+P" (the page having let the key through), printMenuItem (the
+// VO+M menu bar's File > Print…), or a Windows menu's Print... ("Chrome's
+// app menu: chose Print...", chromeui.go). The print preview opens once the action is
 // done (printPreviewOpened). Focus leaves Chrome's address bar, find bar,
 // menus or toolbar for it.
 func requestPrintPreview(b *Browser, how string) string {
@@ -261,8 +265,8 @@ func requestPrintPreview(b *Browser, how string) string {
 const printMenuItem = "File > Print…"
 
 // printPreviewOpened opens the print preview when the action just done
-// asked for it (the page's window.print(), Control+P, Command+P or the menu
-// bar's File > Print…), and reports it:
+// asked for it (the page's window.print(), Control+P, Command+P, the menu
+// bar's File > Print… or a Windows menu's Print...), and reports it:
 // nil when nothing asked, a dialog is open already or no screen reader
 // listens.
 func printPreviewOpened(b *Browser) *string {
@@ -311,7 +315,8 @@ func openPrintPreview(a *announcer, mac bool) *jsDialog {
 
 // printPreviewResult is what an action that opened the print preview
 // reports, how it was asked for ("window.print()", "Control+P",
-// "Command+P", printMenuItem; "" for none of them).
+// "Command+P", printMenuItem, a Windows menu's "Chrome's … menu: chose
+// Print..."; "" for none of them).
 func printPreviewResult(jd *jsDialog, how string) string {
 	by := "Chrome opened its print preview"
 	switch how {
@@ -319,6 +324,10 @@ func printPreviewResult(jd *jsDialog, how string) string {
 		by = "The page called window.print(), and Chrome opened its print preview"
 	case "Control+P", "Command+P":
 		by = how + ": Chrome opened its print preview"
+	default:
+		if strings.HasPrefix(how, "Chrome's ") { // a Windows menu's Print... (chromeui.go)
+			by = how + ", and Chrome opened its print preview"
+		}
 	}
 	w := printPreviewWords(jd)
 	first, second := w.print, w.cancel // the buttons, in tab order

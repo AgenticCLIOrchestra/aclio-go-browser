@@ -551,8 +551,11 @@ first item, its name, shortcut and underlined letter ("Back Alt plus Left
 Arrow", "b"). Up and Down arrow (Home, End) move between items, a letter
 picks an item, Enter chooses one, and Escape closes the menu, NVDA reading
 focus coming back to the document (it stays in browse mode). Back, Forward,
-Reload, Copy, Paste and Open link in new tab (a background tab) work; the
-others say they aren't simulated. A page with its own menu (it cancels
+Reload, Print... (the print preview, as Control+P), Undo, Redo, Cut, Copy,
+Paste, Paste as plain text, Select all and Open link in new tab (a
+background tab) work; the others say they aren't simulated. A text field's
+items edit it as their keys would, focus going back to it, NVDA saying the
+change (Cut: "selection removed"). A page with its own menu (it cancels
 contextmenu) gets no Chrome menu: the result says which happened. VoiceOver
 says nothing of this menu from the Applications key or Shift+F10. With
 VoiceOver, VO+Shift+M on an item sends its contextmenu event and, when the
@@ -561,7 +564,8 @@ page doesn't cancel it, opens Chrome's Mac menu for that item: VoiceOver says
 shortcuts). ArrowUp / ArrowDown move (wrapping), letters typed close
 together, or in one `type` action, select the first enabled item starting
 with them, Return or Space chooses, Escape closes; NVDA hears only what the
-chosen item does. On a pop-up button (aria-haspopup) or a native <select>,
+chosen item does. In this Mac menu Print…, Undo, Redo, Cut, Paste and Match
+Style and Select All say they aren't simulated. On a pop-up button (aria-haspopup) or a native <select>,
 VO+Shift+M instead presses it, as VO+Space does: no contextmenu event, no
 Chrome menu; the <select> opens its menu ("menu", "3 items", the selected
 option, "checkmark"), the button is clicked. A disabled <select> is pressed
@@ -579,7 +583,8 @@ on Chrome opens the app menu), and Escape returns to the page, which NVDA
 reads as focus coming back to the document. Alt+F or Alt+E opens the app
 menu from anywhere: NVDA stops speaking and says its first item ("New tab
 Ctrl plus T", "t"). Up and Down arrow move, a letter picks an item, Enter
-chooses one; New tab and Find... work as Control+T and Control+F, and
+chooses one; New tab, Print... and Find... work as Control+T, Control+P
+and Control+F, and
 History (ArrowRight) opens a submenu listing the tabs you closed, which
 Enter reopens; the other items say they aren't simulated. Escape closes the
 menu, back where you were (the Chrome button, the address bar or the page).

@@ -1028,7 +1028,8 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     first enabled item, each item as its title then "menu item". ArrowUp / ArrowDown move between the enabled items,
     wrapping; letters typed close together, or in one `type` action, select the first enabled item starting with them
     (type-select); Return or Space chooses, and the items do what NVDA's do (Open Link in New Tab opens a background
-    tab); Escape closes, focus back where it was, VoiceOver saying nothing more. Every key goes to the menu, reaching
+    tab), except Print…, Undo, Redo, Cut, Paste and Match Style and Select All, which Windows' menu alone runs: here
+    they still close the menu saying they aren't simulated; Escape closes, focus back where it was, VoiceOver saying nothing more. Every key goes to the menu, reaching
     neither NVDA nor the page; NVDA hears only what a chosen item does to the page. Only "Search with Google Lens" and
     VoiceOver's "menu" / "menu item" are low confidence (`chromeMenus`, `chromeUIWords` in `session/chromeui.go`); the
     Mac's own items (Look Up, the text services) aren't simulated. On a pop-up button (a button with `aria-haspopup` other
@@ -1476,8 +1477,16 @@ first and last, an item's underlined letter chooses it (or moves among those sha
 item, and Escape closes the menu: focus goes back where it was, NVDA saying it as focus returning to the document, the
 mode kept. The renderer's late focus event for the element browse mode just focused, which before NVDA 2027.2 took
 focus back from the menu, bouncing back to browse mode (#18670), doesn't: focus stays in the menu, as with 2027.2.
-Back, Forward and Reload do what the keys do; Copy copies the field's or the page's selection (a trusted copy event,
-NVDA+C then reads it); Paste fires the page's `paste` event and, unless it is cancelled, inserts the clipboard's text;
+Back, Forward and Reload do what the keys do; Print... opens Chrome's print preview as Control+P does (no key reaches
+the page, so a page cancelling Control+P's keydown doesn't stop it; NVDA says "Print", "dialog", "Print", "button", and
+focus comes back to the document as the dialog closes: see Chrome's print preview below); Copy copies the field's or the
+page's selection (a trusted copy event, NVDA+C then reads it); Cut copies the field's selection to the clipboard and
+deletes it (a trusted `cut` event the page can cancel); Paste and Paste as plain text fire the page's `paste` event and,
+unless it is cancelled, insert the clipboard's text; Undo and Redo undo and redo the field's last edit
+(`document.execCommand('undo')` / `('redo')`), and Select all selects all of the field's text, as Chrome's editing
+commands (`WebContents::Cut`, `Undo`, `Redo`, `PasteAndMatchStyle`, `SelectAll`) do what their keys do. Focus goes back
+to the field, which NVDA says as focus returning to the document, then the change as after the keys (its auto select
+detection: "selection removed" after Cut, "apple pie selected" after Select all); the result says what the command did.
 Open link in new tab opens the link in a background tab, the page keeping focus. The other items close the menu, and
 the result says they aren't simulated and what Chrome would do. A page that cancels `contextmenu` gets no Chrome menu,
 only its own, heard as any change; the result says which happened. While the menu is open every key goes to it; NVDA's
@@ -1512,8 +1521,9 @@ Alt+F and Alt+E (`IDC_SHOW_APP_MENU`) open the app menu from anywhere: focus ent
 speech and saying the item ("New tab Ctrl plus T", "t"), as for the context menu; its items are New tab, New window,
 New Incognito window, History, Downloads, Bookmarks and lists, Print..., Find..., More tools, Help, Settings and Exit
 (low confidence: the chromium reference holds none of them; the zoom and edit rows, the profile, Passwords,
-Extensions and Cast entries are left out), a submenu's item said with "sub Menu". New tab and Find... run Control+T's
-and Control+F's commands; History opens its submenu (ArrowRight or Enter; ArrowLeft or Escape close it): History
+Extensions and Cast entries are left out), a submenu's item said with "sub Menu". New tab, Print... and Find... run
+Control+T's, Control+P's and Control+F's commands (Print... opens the print preview, with no key reaching the page);
+History opens its submenu (ArrowRight or Enter; ArrowLeft or Escape close it): History
 Ctrl+H, then the session's recently closed tabs by address, the most recent first (Ctrl+Shift+T beside it), which
 Enter reopens as Control+Shift+T does. The other items close the menu, and the result says they aren't simulated and
 what Chrome would do. Escape closes the menu, focus going back where it was (the app menu button, the address bar, the
@@ -1543,8 +1553,10 @@ the document and the focused element), as after the Color dialog. The action's r
 and that printing itself isn't simulated: Print prints nothing. NVDA+T says "Print"; NVDA's report, review and global
 commands, its object navigation and NVDA+B work over the dialog and the three controls, as in the Color dialog. The
 page's script isn't held while the dialog is open (in Chrome `window.print()` returns once it closes), Chrome's
-`beforeprint` / `afterprint` events aren't fired, a cross-origin frame's `window.print()` isn't noticed, and the app and
-context menus' Print... item still says it isn't simulated. Confidence: the words, the initial focus on Print and the
+`beforeprint` / `afterprint` events aren't fired, and a cross-origin frame's `window.print()` isn't noticed. Windows'
+app menu and the page's and selection's context menus open it too with their Print... item (the result starts
+"Chrome's app menu: chose Print..., and Chrome opened its print preview"), no key reaching the page; both readers say
+it as after Control+P. Confidence: the words, the initial focus on Print and the
 controls' order (Print before Cancel on Windows) are high, from Chromium's print preview resources
 (`chrome/app/printing_strings.grdp`'s `IDS_PRINT_PREVIEW_TITLE` "Print", `IDS_PRINT_PREVIEW_PRINT_BUTTON` "Print",
 `IDS_PRINT_PREVIEW_DESTINATION_LABEL` "Destination", and `IDS_CANCEL`, as `print_preview_ui.cc` maps them;

@@ -2,6 +2,7 @@ package session
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,16 +34,26 @@ func TestChromeUI(t *testing.T) {
 				}
 			}
 		}
-		// The items the simulation runs: Back, Forward, Reload, Copy, Paste
-		// and Open link in new tab.
+		// The items the simulation runs: Back, Forward, Reload, Print...,
+		// Undo, Redo, Cut, Copy, Paste, Paste as plain text, Select all and
+		// Open link in new tab.
 		want := map[chromeMenuKind][]chromeMenuAction{
-			ctxPage:      {ctxBack, ctxForward, ctxReload},
+			ctxPage:      {ctxBack, ctxForward, ctxReload, ctxPrint},
 			ctxLink:      {ctxOpenLinkNewTab},
-			ctxEditable:  {ctxCopy, ctxPaste},
-			ctxSelection: {ctxCopy},
+			ctxEditable:  {ctxUndo, ctxRedo, ctxCut, ctxCopy, ctxPaste, ctxPastePlain, ctxSelectAll},
+			ctxSelection: {ctxCopy, ctxPrint},
 		}
 		if !reflect.DeepEqual(acts, want) {
 			t.Errorf("simulated items %v, want %v", acts, want)
+		}
+		// Those Windows' menus alone run keep the Mac's "isn't simulated"
+		// wording (VoiceOver's menu shares the entries).
+		for kind, items := range chromeMenus {
+			for _, it := range items {
+				if winOnlyActs[it.act] && it.what == "" {
+					t.Errorf("%s: %q runs on Windows alone, and doesn't say what Chrome would do on the Mac", kind, it.label)
+				}
+			}
 		}
 		if got, _ := chromeMenuItemName(chromeMenus[ctxPage][0]); got != "Back Alt+Left Arrow" {
 			t.Errorf("Back's name: %q", got)
@@ -193,6 +204,77 @@ func TestChromeUI(t *testing.T) {
 		closeChromeUI(b)
 		if chromeMenuOpen(b) {
 			t.Error("closeChromeUI left the menu open")
+		}
+	})
+
+	// Windows' Print... asks for the print preview as Control+P does (the
+	// menu closing without speech: focus lands in the dialog), in the app
+	// menu and the page's and selection's context menus; the Mac's menu
+	// VoiceOver opens keeps Print… and the field's editing items not
+	// simulated, its results as they were.
+	t.Run("windows actions", func(t *testing.T) {
+		for _, c := range []struct {
+			open func(b *Browser)
+			key  string
+			how  string
+		}{
+			{func(b *Browser) { openAppMenu(b, "Alt+F") }, "p", "Chrome's app menu: chose Print..."},
+			{func(b *Browser) { b.nvda.chromeMenu = newChromeMenu(contextMenuTarget{Kind: "page"}, false, false, false) }, "p", "Chrome's context menu: chose Print..."},
+			{func(b *Browser) {
+				b.nvda.chromeMenu = newChromeMenu(contextMenuTarget{Kind: "selection", Selected: true}, false, false, false)
+			}, "p", "Chrome's context menu: chose Print..."},
+		} {
+			b := &Browser{printPreview: true}
+			b.announcer = &announcer{nvda: nvdaOf(b), gate: newDialogGate()}
+			c.open(b)
+			b.announcer.said = nil
+			msg, err := chromeMenuKey(b, c.key, nil)
+			if err != nil || msg == nil || *msg != "" || chromeMenuOpen(b) || b.printAsked != c.how || len(b.announcer.said) != 0 {
+				t.Errorf("%s: result %v, %v, menu %v, asked %q, said %v", c.how, msg, err, chromeMenuOpen(b), b.printAsked, b.announcer.said)
+			}
+			// NVDA's result before it is kept.
+			c.open(b)
+			before := "NVDA passed it."
+			if msg, _ := chromeMenuKey(b, c.key, &before); msg == nil || *msg != before {
+				t.Errorf("%s after a result: %v", c.how, msg)
+			}
+		}
+		// Without Chromium and a screen reader, nothing opens.
+		b := &Browser{}
+		b.announcer = &announcer{nvda: nvdaOf(b)}
+		openAppMenu(b, "Alt+F")
+		if msg, err := chromeMenuKey(b, "p", nil); err != nil || chromeMenuOpen(b) || b.printAsked != "" || !strings.Contains(*msg, "(Chrome's app menu: chose Print...)") || !strings.Contains(*msg, "nothing happened") {
+			t.Errorf("Print..., no screen reader: %q, %v", *msg, err)
+		}
+
+		// The Mac's menu: Print…, Cut, Undo, Redo, Paste and Match Style and
+		// Select All aren't simulated, as before.
+		for _, c := range []struct {
+			kind  string
+			title string
+			what  string
+		}{
+			{"page", "Print…", "open its print preview"},
+			{"selection", "Print…", "open its print preview"},
+			{"editable", "Undo", "undo the field's last edit"},
+			{"editable", "Redo", "redo the field's last undone edit"},
+			{"editable", "Cut", "cut the field's selection to the clipboard"},
+			{"editable", "Paste and Match Style", "paste the clipboard's text without its formatting"},
+			{"editable", "Select All", "select all of the field's text"},
+		} {
+			b := &Browser{printPreview: true}
+			b.announcer = &announcer{nvda: nvdaOf(b), gate: newDialogGate(), vo: &voState{}}
+			b.nvda.clipboard = "x"
+			m := newChromeMenu(contextMenuTarget{Kind: c.kind, Selected: true}, false, false, true)
+			m.mac = true
+			b.announcer.vo.chromeMenu = m
+			i := slices.IndexFunc(m.items, func(it chromeMenuItem) bool { return it.mac == c.title })
+			report := func(msg string) (*string, error) { return &msg, nil }
+			msg, err := chooseChromeMenuItem(b, b.announcer, func() {}, m, i, report)
+			want := "Chrome's context menu: chose " + c.title + ", which isn't simulated (Chrome would " + c.what + "): Chrome closed the menu, and focus went back where it was in the page."
+			if err != nil || msg == nil || *msg != want || voChromeMenuOpen(b) || b.printAsked != "" || len(b.announcer.said) != 0 {
+				t.Errorf("the Mac's %s: %v, %v, asked %q, said %v; want %q", c.title, msg, err, b.printAsked, b.announcer.said, want)
+			}
 		}
 	})
 
