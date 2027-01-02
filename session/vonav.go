@@ -469,7 +469,7 @@ func voWrapTo(a *announcer, n int, forward bool) int {
 // silences the sound as it does the others (muteVoiceOverSounds).
 func voWrapCue(a *announcer) string {
 	sayVO(a, voSoundWrap)
-	return voSoundPhrase(a, "cursor wrapping is on; VoiceOver plays its wrap sound before the item", "cursor wrapping is on; sound effects are muted, so VoiceOver plays no wrap sound")
+	return voSoundPhrase(a, "cursor wrapping is on; VoiceOver plays its wrap sound", "cursor wrapping is on; sound effects are muted, so VoiceOver plays no wrap sound")
 }
 
 // voPointerFollow moves the real mouse pointer to item n of t, as

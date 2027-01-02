@@ -85,6 +85,8 @@ func TestE2EVoiceOverNavigationSettings(t *testing.T) {
 		{"VO+Shift+End", []string{"End"}},
 		{"VO+ArrowRight", []string{voSoundWrap, "Top", "heading level 1"}},
 		{"VO+ArrowLeft", []string{voSoundWrap, "End"}},
+		{"VO+Shift+ArrowRight", []string{voSoundWrap, "Top", "heading level 1"}},
+		{"VO+Shift+ArrowLeft", []string{voSoundWrap, "End"}},
 	})
 	// Sound > "Mute sound effects" silences the wrap sound too.
 	run("cursor wrapping, sound effects muted", func(b *Browser) {
