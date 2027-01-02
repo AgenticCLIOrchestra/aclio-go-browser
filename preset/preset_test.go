@@ -954,3 +954,24 @@ func TestValidateMacColorPanel(t *testing.T) {
 		t.Errorf("VoiceOverMacColorPanel off: %v", err)
 	}
 }
+
+// VoiceOverMacPrintPreview is off by default, and needs Perceive.Focused:
+// with no screen reader listening, no print preview opens.
+func TestValidateMacPrintPreview(t *testing.T) {
+	if Blind().VoiceOverMacPrintPreview {
+		t.Error("VoiceOverMacPrintPreview on by default")
+	}
+	p := Blind()
+	p.VoiceOverMacPrintPreview = true
+	if err := Validate(p); err != nil {
+		t.Errorf("VoiceOverMacPrintPreview with Perceive.Focused: %v", err)
+	}
+	p.Perceive.Focused = false
+	if err := Validate(p); err == nil || !strings.Contains(err.Error(), "VoiceOverMacPrintPreview needs Perceive.Focused") {
+		t.Errorf("VoiceOverMacPrintPreview without Perceive.Focused: %v", err)
+	}
+	p.VoiceOverMacPrintPreview = false
+	if err := Validate(p); err != nil && strings.Contains(err.Error(), "VoiceOverMacPrintPreview") {
+		t.Errorf("VoiceOverMacPrintPreview off: %v", err)
+	}
+}

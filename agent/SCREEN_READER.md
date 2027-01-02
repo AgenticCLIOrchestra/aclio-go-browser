@@ -611,7 +611,8 @@ dialogs. VoiceOver reads it as it reads a JavaScript dialog: "Print",
 the title and controls (focus follows onto a control), VO+Space presses
 Print or Cancel (on Destination it would open the pop-up menu, not simulated), and closing it VoiceOver says the page's focus again.
 Both readers hear the Windows layout (Print before Cancel; on a real Mac
-Cancel comes first, and the printer would be the Mac's).
+Cancel comes first, and the printer would be the Mac's), unless this guide
+says below that the print preview is the Mac's here.
 
 On a Mac Chrome has a menu bar instead: VO+M moves VoiceOver to it, on the
 Apple menu ("menu bar", "Apple", "menu bar item"). ArrowLeft / ArrowRight

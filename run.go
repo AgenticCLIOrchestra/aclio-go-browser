@@ -354,6 +354,7 @@ func sessionOpts(o Options, p preset.Preset, dirs Dirs) session.Opts {
 		NativeSelectMenus: o.NativeSelectMenus,
 		MacSelectKeys:     p.VoiceOverMacSelectKeys,
 		MacColorPanel:     p.VoiceOverMacColorPanel,
+		MacPrintPreview:   p.VoiceOverMacPrintPreview,
 	}
 }
 

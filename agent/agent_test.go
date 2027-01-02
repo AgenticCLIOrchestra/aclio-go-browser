@@ -1132,6 +1132,29 @@ func TestVoiceOverMacColorPanelInPrompt(t *testing.T) {
 	}
 }
 
+// The prompt describes the Mac's print preview only when a preset turns on
+// VoiceOverMacPrintPreview.
+func TestVoiceOverMacPrintPreviewInPrompt(t *testing.T) {
+	const want = "Chrome's print preview is the Mac's here"
+	p := preset.Blind()
+	got, err := RenderInitial(initial(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, want) {
+		t.Error("prompt describes the Mac's print preview at the default")
+	}
+	p.VoiceOverMacPrintPreview = true
+	if got, err = RenderInitial(initial(t, p)); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{want, `"Save as PDF"`, `"Save", "button"`, "Cancel comes before Save", "NVDA hears the same dialog"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("prompt lacks %q", w)
+		}
+	}
+}
+
 // The prompt says VoiceOver doesn't switch voices only when a preset turns
 // "Detect Languages" off; the guide tells of the markers either way.
 func TestVoiceOverDetectLanguagesInPrompt(t *testing.T) {

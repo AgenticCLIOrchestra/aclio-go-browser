@@ -19,7 +19,7 @@ func TestPrintPreview(t *testing.T) {
 	newPreview := func() (*announcer, *jsDialog) {
 		a := &announcer{nvda: nvdaOf(&Browser{}), gate: newDialogGate()}
 		a.gate.print = true
-		return a, openPrintPreview(a)
+		return a, openPrintPreview(a, false)
 	}
 	press := func(a *announcer, jd *jsDialog, k string) (msg string, accept, closes bool, nvda, vo []string) {
 		t.Helper()
@@ -59,7 +59,7 @@ func TestPrintPreview(t *testing.T) {
 		// alone; NVDA is the same.
 		a = &announcer{nvda: nvdaOf(&Browser{}), gate: newDialogGate()}
 		a.voAnnounce.dialogTextOff = true
-		openPrintPreview(a)
+		openPrintPreview(a, false)
 		if nvda, vo := preset.NVDASaid(a.said), preset.VoiceOverSaid(a.said); !reflect.DeepEqual(vo, []string{"Print", "button"}) || !reflect.DeepEqual(nvda, []string{"Print", "dialog", "Print", "button"}) {
 			t.Errorf("dialog text off: NVDA %q, VoiceOver %q", nvda, vo)
 		}
@@ -274,6 +274,152 @@ func TestPrintPreview(t *testing.T) {
 		want := []string{"Print", "dialog", "Print", "button", "Cancel", "button", "Destination", "combo box", "Microsoft Print to PDF", "collapsed", "Print", "button", "Destination", "combo box", "Microsoft Print to PDF", "collapsed", "Print"}
 		if !slices.Equal(nvda, want) {
 			t.Errorf("NVDA %q, want %q", nvda, want)
+		}
+	})
+
+	// Opts.MacPrintPreview: the Mac's print preview, "Save as PDF" its
+	// destination, so its action button is Save, where focus lands, and
+	// Cancel before Save (button_strip.html.ts), in the tab order and
+	// VoiceOver's walk alike. NVDA hears the same dialog in its own words.
+	t.Run("Mac", func(t *testing.T) {
+		newMac := func() (*announcer, *jsDialog) {
+			a := &announcer{nvda: nvdaOf(&Browser{}), gate: newDialogGate()}
+			a.gate.print = true
+			return a, openPrintPreview(a, true)
+		}
+		destVO := []string{"Save as PDF", "Destination", "menu pop-up", "collapsed", "button"}
+		destNVDA := []string{"Destination", "combo box", "Save as PDF", "collapsed"}
+
+		a, jd := newMac()
+		if got, want := preset.VoiceOverSaid(a.said), []string{"Print", "dialog", "Save", "button"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("opening: VoiceOver %q, want %q", got, want)
+		}
+		if got, want := preset.NVDASaid(a.said), []string{"Print", "dialog", "Save", "button"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("opening: NVDA %q, want %q", got, want)
+		}
+		if len(a.hint) == 0 || a.hint[0] != "You are currently on a button, inside of a dialog." {
+			t.Errorf("opening: VoiceOver's hint %q", a.hint)
+		}
+		if jd.focus != jsOK || jd.title != "Print" || !jd.mac || dialogWhat(jd) != "Chrome's print preview" {
+			t.Errorf("opening: focus %d, title %q, mac %v, %q", jd.focus, jd.title, jd.mac, dialogWhat(jd))
+		}
+		msg := printPreviewResult(jd, "Command+P")
+		for _, want := range []string{"Command+P", "Focus is on its Save button", `("Save as PDF"), Cancel and Save buttons`, "Save writes no PDF", "the Mac's version", "Cancel before Save"} {
+			if !strings.Contains(msg, want) {
+				t.Errorf("result lacks %q: %q", want, msg)
+			}
+		}
+		if strings.Contains(msg, "Microsoft") || strings.Contains(msg, "Windows") {
+			t.Errorf("result names Windows: %q", msg)
+		}
+
+		// Tab order: Destination, Cancel, Save.
+		for _, c := range []struct {
+			key      string
+			focus    jsControl
+			nvda, vo []string
+		}{
+			{"Shift+Tab", jsCancel, []string{"Cancel", "button"}, []string{"Cancel", "button"}},
+			{"Shift+Tab", printDestination, destNVDA, destVO},
+			{"Shift+Tab", jsOK, []string{"Save", "button"}, []string{"Save", "button"}},
+			{"Tab", printDestination, destNVDA, destVO},
+			{"Tab", jsCancel, []string{"Cancel", "button"}, []string{"Cancel", "button"}},
+			{"Tab", jsOK, []string{"Save", "button"}, []string{"Save", "button"}},
+		} {
+			msg, _, closes, nvda, vo := press(a, jd, c.key)
+			if closes || jd.focus != c.focus || !reflect.DeepEqual(nvda, c.nvda) || !reflect.DeepEqual(vo, c.vo) || !strings.Contains(msg, "focus moved") {
+				t.Errorf("%s: focus %d, NVDA %q, VoiceOver %q, %q (closes %v); want focus %d, NVDA %q, VoiceOver %q", c.key, jd.focus, nvda, vo, msg, closes, c.focus, c.nvda, c.vo)
+			}
+		}
+		jd.focus = jsCancel
+		if _, _, _, _, _ = press(a, jd, "Tab"); jd.focus != jsOK {
+			t.Errorf("Tab from Cancel: focus %d, want Save", jd.focus)
+		}
+		if _, _, _, _, _ = press(a, jd, "Shift+Tab"); jd.focus != jsCancel {
+			t.Errorf("Shift+Tab from Save: focus %d, want Cancel", jd.focus)
+		}
+
+		// VO+ArrowRight / VO+ArrowLeft: the title, Destination, Cancel, Save.
+		a, jd = newMac()
+		if got := jsVOItems(jd); len(got) != 4 || !got[0].isText || got[0].text != "Print" || got[1].control != printDestination || got[2].control != jsCancel || got[3].control != jsOK {
+			t.Errorf("VoiceOver's items: %+v", got)
+		}
+		for _, c := range []struct {
+			key      string
+			focus    jsControl
+			vo, nvda []string
+			want     string
+		}{
+			{"VO+ArrowLeft", jsCancel, []string{"Cancel", "button"}, []string{"Cancel", "button"}, "moved its cursor"},
+			{"VO+ArrowLeft", printDestination, destVO, destNVDA, "moved its cursor"},
+			{"VO+ArrowLeft", printDestination, []string{"Print"}, nil, "moved its cursor"},
+			{"VO+ArrowLeft", printDestination, []string{voSoundBoundary}, nil, "at the start"},
+			{"VO+ArrowRight", printDestination, destVO, nil, "moved its cursor"},
+			{"VO+ArrowRight", jsCancel, []string{"Cancel", "button"}, []string{"Cancel", "button"}, "moved its cursor"},
+			{"VO+ArrowRight", jsOK, []string{"Save", "button"}, []string{"Save", "button"}, "moved its cursor"},
+			{"VO+ArrowRight", jsOK, []string{voSoundBoundary}, nil, "at the end"},
+		} {
+			from := len(a.said)
+			msg, _, closes := jsDialogVOKey(a, jd, parseKey(c.key))
+			vo, nvda := preset.VoiceOverSaid(a.said[from:]), preset.NVDASaid(a.said[from:])
+			if closes || jd.focus != c.focus || !slices.Equal(vo, c.vo) || !slices.Equal(nvda, c.nvda) || !strings.Contains(msg, c.want) {
+				t.Errorf("%s: focus %d, VoiceOver %q, NVDA %q, %q; want focus %d, VoiceOver %q, NVDA %q, %q", c.key, jd.focus, vo, nvda, msg, c.focus, c.vo, c.nvda, c.want)
+			}
+		}
+		// VoiceOver's copy of the Destination box is a <select>, NVDA's not.
+		jd.focus = printDestination
+		if fe := jsDialogVOElement(jd); jsDialogElement(jd).SelectElement || !fe.SelectElement || *fe.Value != "Save as PDF" {
+			t.Error("Destination: SelectElement belongs on VoiceOver's copy alone, its value Save as PDF")
+		}
+
+		// Enter, Space or VO+Space on Save closes the dialog, accepted.
+		for _, k := range []string{"Enter", "Space"} {
+			a, jd := newMac()
+			msg, accept, closes, nvda, vo := press(a, jd, k)
+			if !accept || !closes || !strings.HasPrefix(msg, "Pressed Save:") || !strings.Contains(msg, "isn't simulated") || len(nvda) != 0 || len(vo) != 0 {
+				t.Errorf("%s on Save: %q, accept %v, closes %v, NVDA %q, VoiceOver %q", k, msg, accept, closes, nvda, vo)
+			}
+		}
+		a, jd = newMac()
+		jd.voCursor = jsVOFocusItem(jd)
+		if msg, accept, closes := jsDialogVOKey(a, jd, parseKey("VO+Space")); !accept || !closes || !strings.HasPrefix(msg, "VoiceOver pressed Save:") {
+			t.Errorf("VO+Space on Save: %q, accept %v, closes %v", msg, accept, closes)
+		}
+		a, jd = newMac()
+		jd.focus = jsCancel
+		if msg, accept, closes, _, _ := press(a, jd, "Enter"); accept || !closes || !strings.Contains(msg, "Pressed Cancel") {
+			t.Errorf("Enter on Cancel: %q, accept %v, closes %v", msg, accept, closes)
+		}
+		a, jd = newMac()
+		jd.focus = printDestination
+		if msg, _, closes, _, _ := press(a, jd, "ArrowDown"); closes || !strings.Contains(msg, `stays on "Save as PDF"`) || strings.Contains(msg, "(Save as PDF") {
+			t.Errorf("ArrowDown on Destination: %q, closes %v", msg, closes)
+		}
+
+		// NVDA+B reads the Mac's controls in its own words, in their order.
+		a, jd = newMac()
+		from := len(a.said)
+		msg = jsDialogForeground(a, jd)
+		want := []string{"Print", "dialog", "Destination", "combo box", "Save as PDF", "collapsed", "Cancel", "button", "Save", "button"}
+		if got := preset.NVDASaid(a.said[from:]); !reflect.DeepEqual(got, want) || !strings.Contains(msg, "(Destination, Cancel, Save)") {
+			t.Errorf("NVDA+B: NVDA %q, want %q; result %q", got, want, msg)
+		}
+	})
+
+	// With the option off (the default), the Windows dialog's results are
+	// as before.
+	t.Run("Windows results", func(t *testing.T) {
+		a, jd := newPreview()
+		if msg, _, _, _, _ := press(a, jd, "Enter"); msg != "Pressed Print: Chrome would print the page now, which isn't simulated (nothing was printed); its print preview closed, and focus went back to the page." {
+			t.Errorf("Enter on Print: %q", msg)
+		}
+		a, jd = newPreview()
+		jd.focus = printDestination
+		if msg, _, _, _, _ := press(a, jd, "ArrowDown"); msg != `Chrome's print preview: the Destination combo box's other options (Save as PDF, See more…) aren't simulated, so it stays on "Microsoft Print to PDF"; the key didn't reach the page.` {
+			t.Errorf("ArrowDown on Destination: %q", msg)
+		}
+		if msg := jsDialogForeground(a, jd); !strings.Contains(msg, "(Destination, Print, Cancel)") {
+			t.Errorf("NVDA+B: %q", msg)
 		}
 	})
 }

@@ -270,6 +270,7 @@ type Preset struct {
     VoiceOverMuteSounds bool // Sound > "Mute sound effects" on ("Turn off VoiceOver sound effects. This option doesn't affect VoiceOver speech or the audio of other apps"): every "(sound: …)" item (boundary, not found, interact, …) is left out of VoiceOver's feed; its speech and NVDA's sounds are unaffected (off by default)
     VoiceOverMacSelectKeys bool // a closed native <select> takes Chrome's macOS keys: ArrowUp / ArrowDown, Space, F4 and Alt+ArrowUp / ArrowDown open its menu ("menu, 3 items, Medium, checkmark") and the value changes only when an option is chosen; the page's behaviour, not a VoiceOver setting, so NVDA hears it in its own words (off by default)
     VoiceOverMacColorPanel bool // <input type="color"> opens AppKit's shared "Colors" window (Red, Green and Blue sliders, a "Hex Color #" field) in place of Windows' Color dialog; the browser's behaviour, so NVDA hears it in its own words; needs Perceive.Focused (off by default)
+    VoiceOverMacPrintPreview bool // Chrome's print preview is the Mac's: destination "Save as PDF", so the action button is "Save", where focus lands, and Cancel comes before Save (tab order and VO+ArrowRight walk: Destination, Cancel, Save); the browser's behaviour, so NVDA hears it in its own words; needs Perceive.Focused (off by default)
     VoiceOverDetectLanguagesOff bool // Speech > Voices > "Detect Languages" off: no "(voice: French)" / "(voice: English)" markers before text in another language (on by default, low-medium confidence: Apple states none)
     VoiceOverActivities []preset.VoiceOverActivity // Activities: named sets of Verbosity, Voices (Detect Languages) and Web > Navigation settings tied to websites (origins or URL prefixes), used over the settings above while the active tab is on one (VoiceOver says its name as a site switches to it, but at Low verbosity); VO+X opens the Activity Chooser, VO+X+X switches to the previous activity; nil for none
     BrowserSpellcheckOff bool // Chrome's own spell checker off: neither NVDA nor VoiceOver hears spelling errors in editable fields but the page's own (on by default, as in Chrome)
@@ -1569,12 +1570,24 @@ JavaScript dialog. On the Mac, Command+P (`Meta+p`, Chrome's macOS `IDC_PRINT`, 
 page gets the keydown first and can cancel it, as for Command+L and Command+F. File > "Print…" in VO+M's menu bar opens
 it too, with no key reaching the page. The one change to NVDA's feed: after Command+P, or File > Print…, NVDA says the
 dialog as after Control+P, since both readers share it; before, Command+P did nothing. What NVDA says for Control+P and
-inside the dialog is unchanged. Both readers hear Windows' version of the dialog: Chromium's `button_strip.html.ts`
-puts Cancel before Print on a Mac (`<if expr="not is_win">`), but the simulation keeps the shared order, Print before
-Cancel, for VoiceOver's tab order and VO+ArrowRight walk too, since keyboard focus is shared. That a Mac's order differs
-is high confidence; it is documented rather than simulated, as the Colors dialog keeps Windows' words. The "Microsoft
-Print to PDF" destination is Windows' printer, low confidence on a Mac. The exact utterance is low confidence (no
-recording of VoiceOver in Chrome's print preview exists); the strings are high confidence.
+inside the dialog is unchanged. By default both readers hear Windows' version of the dialog ("Microsoft Print to PDF",
+Print before Cancel, in VoiceOver's tab order and VO+ArrowRight walk too, since keyboard focus is shared).
+
+**A preset's `VoiceOverMacPrintPreview`** (off by default; `session.Opts.MacPrintPreview`) makes it the Mac's version
+instead. Chromium's `button_strip.html.ts` renders Cancel before the action button everywhere but Windows
+(`<if expr="not is_win">`), and `button_strip.ts` labels that button `saveButton`, "Save"
+(`IDS_PRINT_PREVIEW_SAVE_BUTTON`), when the destination is Chrome's "Save as PDF" (`isPdf_()`, `PrinterType.PDF_PRINTER`),
+as on a Mac with no printer installed. So the destination is "Save as PDF" and focus lands on Save: VoiceOver hears
+"Print", "dialog", "Save", "button" as it opens. The tab order is Destination, Cancel, Save (Shift+Tab from Save goes to
+Cancel), and VO+ArrowRight / VO+ArrowLeft walk the title, Destination, Cancel, Save in that order. VoiceOver's copy of the
+Destination box says "Save as PDF", "Destination", "menu pop-up", "collapsed", "button". Enter or Space (or VO+Space) on
+Save closes the dialog, and the result says Save where it would say Print (saving the PDF isn't simulated). It is the
+browser's behaviour, not a VoiceOver setting: NVDA, which has no Mac version, hears the same Mac dialog in its own
+unchanged words ("Print", "dialog", "Save", "button"; "Destination", "combo box", "Save as PDF", "collapsed"), as with
+`VoiceOverMacColorPanel`. It needs `Perceive.Focused`. With it off, NVDA's and VoiceOver's output is as before.
+Confidence: high for the Mac's order, the Save/Print rule and the initial focus; medium-low that "Save as PDF" is a Mac's
+default destination (only with no printer installed, or when it was used last). The exact utterance is low confidence
+(no recording of VoiceOver in Chrome's print preview exists); the strings are high confidence.
 
 **Web notifications and Chrome's permission prompts** (`session/notifications.go`), as NVDA hears them on Windows. While
 a preset announces, a script in every document replaces the page's `Notification` (its constructor, `permission` and

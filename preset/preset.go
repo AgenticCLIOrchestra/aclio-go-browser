@@ -766,6 +766,20 @@ type Preset struct {
 	// page behave as on a Mac, in its own unchanged words. It needs
 	// Perceive.Focused: with no screen reader listening, no chooser opens.
 	VoiceOverMacColorPanel bool
+	// VoiceOverMacPrintPreview has Chrome's print preview (window.print(),
+	// Control+P, Command+P, File > Print…) be the Mac's version
+	// (session.Opts.MacPrintPreview; off by default): "Save as PDF" as its
+	// destination (medium-low confidence: a Mac with no printer installed),
+	// so its action button is "Save", where focus lands first, and Cancel
+	// before Save (button_strip.html.ts's <if expr="not is_win">), in the
+	// tab order (Destination, Cancel, Save) and VoiceOver's VO+ArrowRight
+	// walk alike. Off, both readers get Windows' version ("Microsoft Print
+	// to PDF", Print before Cancel), as before. It is the browser's
+	// behaviour, not a VoiceOver setting: on, NVDA (which has no Mac
+	// version) hears the Mac dialog in its own unchanged words. It needs
+	// Perceive.Focused: with no screen reader listening, no print preview
+	// opens.
+	VoiceOverMacPrintPreview bool
 	// VoiceOverDetectLanguagesOff turns off VoiceOver Utility's Speech >
 	// Voices > "Detect Languages" ("When VoiceOver recognizes the language
 	// of the text that it's reading, it automatically switches to a voice
@@ -915,6 +929,9 @@ func Validate(p Preset) error {
 	}
 	if p.VoiceOverMacColorPanel && !p.Perceive.Focused {
 		errs = append(errs, errors.New("VoiceOverMacColorPanel needs Perceive.Focused: with no screen reader listening, a colour input opens no chooser"))
+	}
+	if p.VoiceOverMacPrintPreview && !p.Perceive.Focused {
+		errs = append(errs, errors.New("VoiceOverMacPrintPreview needs Perceive.Focused: with no screen reader listening, Chrome's print preview doesn't open"))
 	}
 	if Allows(p, action.TypeNVDATouch) && (p.NVDASettings == nil || !p.NVDASettings.TouchScreen) {
 		errs = append(errs, fmt.Errorf("%s needs NVDASettings.TouchScreen: without a touch screen NVDA takes no touch gestures", action.TypeNVDATouch))
