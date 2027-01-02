@@ -787,6 +787,15 @@ func TestE2EReviewMode(t *testing.T) {
 	if keys() != "" {
 		t.Errorf("review keys reached the page: %q", keys())
 	}
+	// Sleep toggled in review mode keeps browse mode under it (sleep is the
+	// app module's sleepMode, not a mode of the tree interceptor): NVDA
+	// wakes in review mode, VoiceOver hearing nothing of it.
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Shift+S")); !reflect.DeepEqual(nvda, []string{"Sleep mode on"}) || len(vo) != 0 || NVDAMode(b) != action.NVDAModeSleep {
+		t.Errorf("sleep in review mode: NVDA %q, VoiceOver %q, mode %q", nvda, vo, NVDAMode(b))
+	}
+	if nvda, vo, _ := browseStep(t, b, press("NVDA+Shift+S")); len(nvda) == 0 || nvda[0] != "Sleep mode off" || len(vo) != 0 || NVDAMode(b) != action.NVDAModeReview {
+		t.Errorf("waking in review mode: NVDA %q, VoiceOver %q, mode %q", nvda, vo, NVDAMode(b))
+	}
 	// The browse mode cursor stayed at the top: H, a browse mode key here,
 	// finds the second heading next, and the review cursor follows it.
 	if nvda, _, _ := browseStep(t, b, press("h")); !reflect.DeepEqual(nvda, []string{"Search", "heading", "level 2"}) || NVDAMode(b) != action.NVDAModeReview {

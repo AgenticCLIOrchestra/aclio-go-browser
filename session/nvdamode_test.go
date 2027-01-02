@@ -978,6 +978,114 @@ func TestSleepKeyNotAllowed(t *testing.T) {
 	}
 }
 
+// Sleep, input help and one-key pass-through entered from review mode, or
+// sleep set over input help or one-key pass-through, keep the browse mode
+// NVDA was in: in NVDA none of them is a mode, and none changes the tree
+// interceptor's passThrough. NVDA is back in review mode over browse mode
+// (or in browse mode), and its keys, h's quick navigation with them, are
+// browse mode's again. NVDA's words and the mode NVDAMode reports are as
+// before.
+func TestStackedModesKeepBrowseMode(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		run  func(t *testing.T, b *Browser)
+		mode action.NVDAMode // reported at the end
+		said []string
+	}{
+		{"review, sleep, wake", func(t *testing.T, b *Browser) {
+			setNVDAMode(b, action.NVDAModeReview)
+			b.announcer.said = nil
+			if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled || NVDAMode(b) != action.NVDAModeSleep {
+				t.Fatalf("NVDA+Shift+S: handled %v, mode %q", handled, NVDAMode(b))
+			}
+			if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled {
+				t.Fatal("waking: not handled")
+			}
+		}, action.NVDAModeReview, []string{"Sleep mode on", "Sleep mode off"}},
+		{"review, NVDA+1, NVDA+1", func(t *testing.T, b *Browser) {
+			setNVDAMode(b, action.NVDAModeReview)
+			b.announcer.said = nil
+			if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled || NVDAMode(b) != action.NVDAModeInputHelp {
+				t.Fatalf("NVDA+1: handled %v, mode %q", handled, NVDAMode(b))
+			}
+			if handled, _, _ := nvdaKey(b, "NVDA+1"); !handled {
+				t.Fatal("NVDA+1 again: not handled")
+			}
+		}, action.NVDAModeReview, []string{"input help on. Press NVDA plus 1 again to turn it off.", "NVDA plus 1", "input help off"}},
+		{"review, NVDA+F2, a key", func(t *testing.T, b *Browser) {
+			setNVDAMode(b, action.NVDAModeReview)
+			b.announcer.said = nil
+			if handled, _, _ := nvdaKey(b, "NVDA+F2"); !handled || NVDAMode(b) != action.NVDAModeOneKeyPass {
+				t.Fatalf("NVDA+F2: handled %v, mode %q", handled, NVDAMode(b))
+			}
+			if handled, _, _ := nvdaKey(b, "Tab"); handled {
+				t.Fatal("the passed key was handled")
+			}
+		}, action.NVDAModeReview, []string{"Pass next key through"}},
+		{"input help, nvdaChangeMode Sleep, wake", func(t *testing.T, b *Browser) {
+			b.announcer.said = nil
+			nvdaKey(b, "NVDA+1")
+			if err := setNVDAMode(b, action.NVDAModeSleep); err != nil || NVDAMode(b) != action.NVDAModeSleep {
+				t.Fatalf("nvdaChangeMode Sleep: mode %q, err %v", NVDAMode(b), err)
+			}
+			if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled {
+				t.Fatal("waking: not handled")
+			}
+		}, action.NVDAModeBrowse, []string{"input help on. Press NVDA plus 1 again to turn it off.", "Sleep mode on", "Sleep mode off"}},
+		{"pass-through, nvdaChangeMode Sleep, wake", func(t *testing.T, b *Browser) {
+			b.announcer.said = nil
+			nvdaKey(b, "NVDA+F2")
+			if err := setNVDAMode(b, action.NVDAModeSleep); err != nil || NVDAMode(b) != action.NVDAModeSleep {
+				t.Fatalf("nvdaChangeMode Sleep: mode %q, err %v", NVDAMode(b), err)
+			}
+			if handled, _, _ := nvdaKey(b, "NVDA+Shift+S"); !handled {
+				t.Fatal("waking: not handled")
+			}
+		}, action.NVDAModeBrowse, []string{"Pass next key through", "Sleep mode on", "Sleep mode off"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := &Browser{}
+			b.announcer = &announcer{nvda: nvdaOf(b)}
+			if err := setNVDAMode(b, action.NVDAModeBrowse); err != nil {
+				t.Fatal(err)
+			}
+			c.run(t, b)
+			st := b.nvda
+			if NVDAMode(b) != c.mode || baseMode(st) != action.NVDAModeBrowse || st.reviewBase != "" {
+				t.Errorf("mode %q, base %q, review base %q: want %q over Browse", NVDAMode(b), baseMode(st), st.reviewBase, c.mode)
+			}
+			if got := preset.NVDASaid(b.announcer.said); !reflect.DeepEqual(got, c.said) {
+				t.Errorf("NVDA said %q, want %q", got, c.said)
+			}
+			// h is browse mode's quick navigation key: NVDA takes it
+			// (nvdaModeTakesKeys), and with a page it moves to the next
+			// heading (TestE2EReviewMode).
+			if !nvdaModeTakesKeys(st) {
+				t.Error("h would reach the page, as in focus mode")
+			}
+			if c.mode == action.NVDAModeReview {
+				// Leaving review mode lands in browse mode.
+				if err := setNVDAMode(b, action.NVDAModeReview); err != nil {
+					t.Fatal(err)
+				}
+				leaveReview(st)
+				if NVDAMode(b) != action.NVDAModeBrowse || st.inReview {
+					t.Errorf("leaving review: mode %q, inReview %v", NVDAMode(b), st.inReview)
+				}
+			}
+		})
+	}
+	// From focus mode, review mode goes back over focus mode.
+	b := &Browser{}
+	b.announcer = &announcer{nvda: nvdaOf(b)}
+	setNVDAMode(b, action.NVDAModeReview)
+	nvdaKey(b, "NVDA+Shift+S")
+	nvdaKey(b, "NVDA+Shift+S")
+	if st := b.nvda; NVDAMode(b) != action.NVDAModeReview || baseMode(st) != action.NVDAModeFocus || nvdaModeTakesKeys(st) {
+		t.Errorf("focus mode: mode %q, base %q", NVDAMode(b), baseMode(st))
+	}
+}
+
 // The X, B and F searches match gecko_ia2's checkBox, button and formField
 // in Chrome's buffer.
 func TestQuickNavRoleSets(t *testing.T) {

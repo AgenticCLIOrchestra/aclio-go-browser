@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.468.3] - 2027-01-02
+
+### Fixed
+- NVDA: sleep, input help and one-key pass-through entered in review mode no longer lose browse mode. In NVDA none of them is a mode: sleep is the app module's `sleepMode` (`globalCommands.py` `script_toggleCurrentAppSleepMode`, `inputCore.py` `executeGesture`), input help `inputCore.manager.isInputHelpActive`, pass-through lasts one key, and the review cursor isn't a mode either. None of them changes the tree interceptor's `passThrough`, which is browse or focus mode. So browse mode → Review → NVDA+Shift+S → NVDA+Shift+S is still review mode over browse mode.
+  - Before, NVDA+Shift+S, NVDA+1 and NVDA+F2 in review mode remembered Review alone and forgot browse mode. After waking, turning input help off or the passed key, H and the other quick navigation keys reached the page, focus changes were spoken in focus mode's wording, waking took focus mode's path, and leaving review mode landed in focus mode.
+  - The same for `nvdaChangeMode` `Sleep` from input help or a pending one-key pass-through: waking went to focus mode, and now goes back to the mode under them.
+  - Unchanged: NVDA's words ("Sleep mode on", "Sleep mode off", "input help on. Press NVDA+1 again to turn it off.", "input help off", "Pass next key through"), the mode `NVDAMode` reports, and VoiceOver, which stays on in every mode and hears the same.
+- Code: `nvdaState.reviewBase` keeps the browse or focus mode under review mode while sleep, input help or pass-through is over it. `stackOver` and `unstack` (`session/review.go`) save and restore it for `enterSleep`/`leaveSleep`, `enterInputHelp`/`leaveInputHelp`, `enterPassThrough`/`passThroughDone` and the touch pass-through. `leaveReview` and `wakeFocus` (through `baseMode`), `docMode`, the tabs' and editable document's mode and `nvdaTouchInBrowse` read it.
+- Docs: the README's review, input help and sleep paragraphs.
+- Tests: the new unit test `TestStackedModesKeepBrowseMode` covers browse mode → Review → sleep → wake, → NVDA+1 NVDA+1 and → NVDA+F2 and a key, and input help or pass-through → `nvdaChangeMode` Sleep → wake. `TestE2EReviewMode` toggles sleep in review mode before H reads the next heading.
+
 ## [0.468.2] - 2027-01-02
 
 ### Fixed

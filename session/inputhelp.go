@@ -19,9 +19,7 @@ import (
 // says "input help on. Press NVDA+1 again to turn it off." a is nil when b
 // doesn't announce.
 func enterInputHelp(a *announcer, st *nvdaState) {
-	if modeOf(st) != action.NVDAModeInputHelp {
-		st.before = modeOf(st)
-	}
+	stackOver(st)
 	st.mode = action.NVDAModeInputHelp
 	if a != nil {
 		messageNVDA(a, nvdalocale.TNamed(localeOf(a), "", "input help on. Press {gestureKeys} again to turn it off.",
@@ -32,11 +30,7 @@ func enterInputHelp(a *announcer, st *nvdaState) {
 // leaveInputHelp turns input help off, back in the mode NVDA was in. NVDA
 // says "input help off".
 func leaveInputHelp(a *announcer, st *nvdaState) {
-	st.mode = st.before
-	if st.mode == action.NVDAModeInputHelp || st.mode == action.NVDAModeOneKeyPass {
-		st.mode = action.NVDAModeFocus
-	}
-	st.before = ""
+	unstack(st)
 	if a != nil {
 		messageNVDA(a, tr(a, "input help off"))
 	}
