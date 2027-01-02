@@ -29,8 +29,9 @@ const (
 	// server that owns the browser: the agent observes, acts (a batch of
 	// actions, answered with their outcomes and the page state after) and
 	// finishes with tool calls. The same presets, checks and page state as
-	// ModeTurns. Claude or Codex. The server is the caller's own executable,
-	// started again by the CLI: its main must call ServeMCPIfAsked first.
+	// ModeTurns. Claude, Codex or opencode. The server is the caller's own
+	// executable, started again by the CLI: its main must call
+	// ServeMCPIfAsked first.
 	ModeMCP Mode = "mcp"
 )
 
@@ -50,6 +51,11 @@ var mcpAllowedTools = []string{"Read(./**)", "Grep(./**)", "mcp__browser__observ
 // mcpCodexTools are the browser server's tools Codex gets in ModeMCP (its own
 // shell stays in the read-only sandbox).
 var mcpCodexTools = []string{"observe", "act", "finish"}
+
+// mcpOpencodeTools are opencode's tools in ModeMCP, as permission actions:
+// reading its working dir, and the browser tools, which opencode names
+// <server>_<tool>.
+var mcpOpencodeTools = append(slices.Clone(agent.OpencodeTools), "browser_observe", "browser_act", "browser_finish")
 
 // mcpHostEnv are the host's variables the browser server may need, passed on
 // to it with Codex (which starts it with a cleared environment) when set: a
@@ -110,12 +116,14 @@ func BuiltinPreset(name string) (preset.Preset, error) {
 	return preset.Preset{}, fmt.Errorf("no built-in preset %q", name)
 }
 
-// runMCP does the task in ModeMCP: one Claude or Codex run whose browser
+// runMCP does the task in ModeMCP: one Claude, Codex or opencode run whose browser
 // tools are an MCP server (this executable again, see ServeMCPIfAsked) that
 // opens the browser, the start URLs and the screen reader as Run does.
 func runMCP(req Request, p preset.Preset, dirs Dirs) (Result, error) {
 	res := Result{Dirs: dirs}
-	if req.Agent.Provider != aclio.Claude && req.Agent.Provider != aclio.Codex {
+	switch req.Agent.Provider {
+	case aclio.Claude, aclio.Codex, aclio.Opencode:
+	default:
 		return res, errMCPProvider
 	}
 	if p.Name == "" {
@@ -175,7 +183,7 @@ func runMCP(req Request, p preset.Preset, dirs Dirs) (Result, error) {
 	return res, nil
 }
 
-var errMCPProvider = errors.New("browser: ModeMCP needs Agent.Provider Claude or Codex")
+var errMCPProvider = errors.New("browser: ModeMCP needs Agent.Provider Claude, Codex or Opencode")
 
 // mcpRequest is ModeMCP's agent run: base (from agentRequest) with prompt, and
 // the browser server (the executable exe, started with mcpServeArg and cfg)
@@ -226,6 +234,23 @@ func mcpRequest(base aclio.Request, prompt, exe string, cfg []byte, lookupEnv fu
 		c.SkipGitRepoCheck = true
 		r.CodexOpts = &c
 		r.MCPServers, r.StrictMCPConfig = nil, nil
+	case aclio.Opencode:
+		// opencode's own server entry rather than the shared one: its
+		// timeouts can be set, and Code Mode turned off so the browser tools
+		// are offered directly. opencode substitutes {env:...} and
+		// {file:...} throughout its configuration, so the server's
+		// configuration goes in the environment it inherits from opencode,
+		// with Agent.Env and the host's, not in the configuration.
+		mcp := map[string]any{
+			"servers": map[string]any{mcpServerName: map[string]any{
+				"type": "local", "command": []string{exe, mcpServeArg}, "codemode": false,
+			}},
+			"timeout": map[string]any{"startup": mcpStartupTimeoutSec * 1000, "execution": mcpToolTimeoutSec * 1000},
+		}
+		r.Env = append(slices.Clone(r.Env), mcpConfigEnv+"="+string(cfg))
+		// As in turns (agent's LockDownOpencode): only these tools, in the
+		// working dir, with no other MCP server.
+		return agent.LockDownOpencode(r, mcpOpencodeTools, mcp)
 	default:
 		return aclio.Request{}, errMCPProvider
 	}

@@ -1,14 +1,17 @@
 package browser
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	aclio "github.com/agenticcliorchestra/aclio-go"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go/claude"
 	"github.com/agenticcliorchestra/aclio-go/codex"
+	"github.com/agenticcliorchestra/aclio-go/opencode"
 )
 
 func envOf(m map[string]string) func(string) (string, bool) {
@@ -105,5 +108,81 @@ func TestMCPRequestCodexToolConfig(t *testing.T) {
 		CodexOpts: &codex.RunOpts{Config: map[string]string{"features.web_search_request": "true"}}}
 	if _, err := mcpRequest(base, "p", "/bin/me", []byte(`{}`), envOf(nil)); err == nil {
 		t.Error("a features.* Config key should fail")
+	}
+}
+
+// opencode's browser server is its own config entry (timeouts, no Code
+// Mode), its configuration in the inherited environment rather than the
+// config opencode substitutes in; the tools are read, grep and the browser
+// tools, locked down as in turns.
+func TestMCPRequestOpencode(t *testing.T) {
+	caller := &opencode.RunOpts{Agent: "plan", Auto: true, TempDir: "/w/debug",
+		MCPServers: map[string]opencode.MCPServer{"fs": {Command: []string{"fs-server"}}},
+		Config:     map[string]any{"providers": map[string]any{"proxy": map[string]any{}}}}
+	base := aclio.Request{Provider: aclio.Opencode, Dir: "/w/agent", OpencodeOpts: caller, JSONSchema: "{}", ResumeID: "old",
+		Env: []string{"TOKEN=x"}, MCPServers: map[string]aclio.MCPServer{"other": {Command: "other"}}}
+	r, err := mcpRequest(base, "the prompt", "/bin/me", []byte(`{"preset":"blind"}`), envOf(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Prompt != "the prompt" || r.JSONSchema != "" || r.ResumeID != "" || r.MCPServers != nil || r.ClaudeOpts != nil || r.CodexOpts != nil {
+		t.Errorf("request = %+v", r)
+	}
+	if want := []string{"TOKEN=x", mcpConfigEnv + `={"preset":"blind"}`, "OPENCODE_DISABLE_PROJECT_CONFIG=1", "OPENCODE_CONFIG="}; !slices.Equal(r.Env, want) {
+		t.Errorf("Env = %q, want %q", r.Env, want)
+	}
+	o := r.OpencodeOpts
+	if !o.IgnoreUserConfig || o.Auto || o.MCPServers != nil || o.Agent != "plan" || o.TempDir != "/w/debug" || o.Config["providers"] == nil {
+		t.Errorf("opencode opts = %+v", o)
+	}
+	b, err := json.Marshal(o.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		MCP struct {
+			Servers map[string]struct {
+				Type     string   `json:"type"`
+				Command  []string `json:"command"`
+				CodeMode *bool    `json:"codemode"`
+			} `json:"servers"`
+			Timeout struct{ Startup, Execution int } `json:"timeout"`
+		} `json:"mcp"`
+		Permissions []map[string]string `json:"permissions"`
+		Policies    []map[string]string `json:"policies"`
+	}
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	s, ok := cfg.MCP.Servers["browser"]
+	if !ok || len(cfg.MCP.Servers) != 1 || s.Type != "local" || !slices.Equal(s.Command, []string{"/bin/me", mcpServeArg}) || s.CodeMode == nil || *s.CodeMode {
+		t.Errorf("servers = %+v", cfg.MCP.Servers)
+	}
+	if cfg.MCP.Timeout.Startup != 120000 || cfg.MCP.Timeout.Execution != 900000 {
+		t.Errorf("timeout = %+v", cfg.MCP.Timeout)
+	}
+	if strings.Contains(string(b), "blind") {
+		t.Errorf("the server's configuration is in opencode's config: %s", b)
+	}
+	var allowed []string
+	for _, p := range cfg.Permissions {
+		if p["effect"] == "allow" {
+			allowed = append(allowed, p["action"])
+		}
+	}
+	if want := []string{"read", "grep", "browser_observe", "browser_act", "browser_finish"}; !slices.Equal(allowed, want) {
+		t.Errorf("allowed = %v, want %v", allowed, want)
+	}
+	if last := cfg.Policies[len(cfg.Policies)-1]; last["action"] != "mcp.use" || last["resource"] != "browser" || last["effect"] != "allow" {
+		t.Errorf("policies = %v", cfg.Policies)
+	}
+	if !caller.Auto || caller.IgnoreUserConfig || len(caller.MCPServers) != 1 || len(caller.Config) != 1 || len(base.Env) != 1 {
+		t.Errorf("the caller's request was modified: %+v", caller)
+	}
+
+	// A Config key that could give the agent a tool is refused here too.
+	base.OpencodeOpts = &opencode.RunOpts{Config: map[string]any{"agents": map[string]any{}}}
+	if _, err := mcpRequest(base, "p", "/bin/me", []byte(`{}`), envOf(nil)); err == nil {
+		t.Error("an agents Config key should fail")
 	}
 }

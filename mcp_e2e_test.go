@@ -65,3 +65,27 @@ func TestE2EModeMCPCodex(t *testing.T) {
 		t.Errorf("result = %+v", res)
 	}
 }
+
+func TestE2EModeMCPOpencode(t *testing.T) {
+	mcpE2E(t, "opencode", "ACLIO_BROWSER_OPENCODE_E2E")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, mcpE2EPage)
+	}))
+	t.Cleanup(srv.Close)
+	dir := t.TempDir()
+	res, err := Run(Request{
+		Mode:      ModeMCP,
+		Task:      "Reveal the access code on this page and tell me what it is.",
+		StartURLs: []string{srv.URL},
+		MaxTurns:  10,
+		Agent:     aclio.Request{Provider: aclio.Opencode, Model: os.Getenv("ACLIO_BROWSER_OPENCODE_MODEL")},
+		Options:   Options{WorkingDir: &dir},
+	})
+	if err != nil {
+		t.Fatalf("Run: %v (result %+v)", err, res)
+	}
+	if !res.Completed || res.Answer == nil || !strings.Contains(*res.Answer, "MANGO-42") || res.Turns < 1 {
+		t.Errorf("result = %+v", res)
+	}
+}

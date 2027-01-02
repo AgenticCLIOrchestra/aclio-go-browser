@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.469.0] - 2027-01-02
+
+### Added
+- opencode as the agent (`aclio.Opencode`), in turn mode and in MCP mode. aclio-go v0.29.0 adds the provider; opencode has no schema flag, so aclio-go checks each turn's reply against the response schema (Claude's dialect) and resumes the session with the errors until one is valid.
+  - The agent's tools are fixed as for Claude: read and grep in its working directory, plus the browser tools in MCP mode. The run's configuration (`OpencodeOpts.Config`) fixes them twice: `permissions` deny every other tool, so opencode doesn't offer it, and `policies` deny every other tool, MCP server and skill whatever the agent's own rules or saved approvals say, and block reads outside the working directory. Sharing is off, permission requests are rejected, and neither the user's global configuration nor a project's is loaded.
+  - MCP mode: the browser server is opencode's own local MCP server (`browser_observe`, `browser_act`, `browser_finish`), with Code Mode off and the same 120 s / 900 s timeouts as Claude and Codex. Its configuration goes in the environment it inherits from opencode, not in opencode's configuration, where `{env:}` and `{file:}` would be substituted.
+  - `OpencodeOpts.Config` may hold only `providers`, `identities`, `compaction`, `tool_output`, `timezone` and `username`; any other key is an error. `OpencodeOpts.MCPServers` and the request's MCP servers are dropped.
+- Code: `agent.LockDownOpencode`, `agent.CheckOpencodeConfig` and `agent.OpencodeTools` (`agent/agent.go`); `lockDown`, `checkRequest`, `debugDir`, `agentRequest`, `runMCP` and `mcpRequest` handle `aclio.Opencode`.
+- Docs: the README's agent, MCP mode, testing and requirements sections.
+- Tests: `TestLockDownOpencode`, `TestLockDownOpencodeMCP`, `TestCheckOpencodeConfig` (`agent/opencode_test.go`), `TestMCPRequestOpencode`, and opencode cases in `TestCheckRequest`, `TestAgentRequest` and `TestDebugDir`. `TestE2ETurnsOpencode` and `TestE2EModeMCPOpencode` run a real opencode agent with `ACLIO_BROWSER_E2E=1 ACLIO_BROWSER_OPENCODE_E2E=1`.
+
+### Changed
+- aclio-go v0.29.0.
+
 ## [0.468.5] - 2027-01-02
 
 ### Fixed
@@ -6799,6 +6813,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.469.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.5...v0.469.0
 [0.468.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.4...v0.468.5
 [0.468.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.3...v0.468.4
 [0.468.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.2...v0.468.3

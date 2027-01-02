@@ -14,6 +14,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 	"github.com/agenticcliorchestra/aclio-go/claude"
 	"github.com/agenticcliorchestra/aclio-go/codex"
+	"github.com/agenticcliorchestra/aclio-go/opencode"
 )
 
 func validRequest() Request {
@@ -27,6 +28,14 @@ func TestCheckRequest(t *testing.T) {
 	}
 	if p.Name != "default" {
 		t.Errorf("nil Preset should mean default, got %q", p.Name)
+	}
+
+	for _, p := range []aclio.Provider{aclio.Codex, aclio.Opencode} {
+		r := validRequest()
+		r.Agent.Provider = p
+		if _, err := checkRequest(r); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
 	}
 
 	blind := preset.Blind()
@@ -142,6 +151,12 @@ func TestAgentRequest(t *testing.T) {
 	if r.CodexOpts == nil || r.CodexOpts.TempDir != "/w/debug" {
 		t.Errorf("codex opts = %+v", r.CodexOpts)
 	}
+
+	callerOpencode := &opencode.RunOpts{Agent: "plan"}
+	r = agentRequest(aclio.Request{Provider: aclio.Opencode, OpencodeOpts: callerOpencode}, "/w/agent", "/w/debug")
+	if r.OpencodeOpts == nil || r.OpencodeOpts.TempDir != "/w/debug" || r.OpencodeOpts.Agent != "plan" || callerOpencode.TempDir != "" {
+		t.Errorf("opencode opts = %+v, the caller's %+v", r.OpencodeOpts, callerOpencode)
+	}
 }
 
 func TestSessionOpts(t *testing.T) {
@@ -190,6 +205,8 @@ func TestDebugDir(t *testing.T) {
 		{aclio.Request{Provider: aclio.Codex, CodexOpts: &codex.RunOpts{TempDir: "/own"}}, "/own"},
 		{aclio.Request{Provider: aclio.Claude}, ""},
 		{aclio.Request{Provider: aclio.Claude, CodexOpts: &codex.RunOpts{TempDir: "/x"}}, ""},
+		{aclio.Request{Provider: aclio.Opencode, OpencodeOpts: &opencode.RunOpts{TempDir: "/oc"}}, "/oc"},
+		{aclio.Request{Provider: aclio.Codex, OpencodeOpts: &opencode.RunOpts{TempDir: "/x"}}, ""},
 	}
 	for _, c := range cases {
 		if got := debugDir(c.r); got != c.want {
