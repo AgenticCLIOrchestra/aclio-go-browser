@@ -213,6 +213,64 @@ func TestE2EVoiceOverEditingEcho(t *testing.T) {
 	if v, _ := b.active.Evaluate(`() => document.getElementById('t').value`); v != "" {
 		t.Errorf("after Option+Backspace and Command+Backspace: value %q, want it empty", v)
 	}
+	// The Edit menu's keys, on every host (undo:, redo:, cut:, copy:,
+	// paste:, maceditkeys.go): VoiceOver echoes the text they put in or took
+	// out, as Chromium's value change tells it, once; copying says nothing.
+	// NVDA hears none of them.
+	value := func(label, want string) {
+		t.Helper()
+		if v, _ := b.active.Evaluate(`() => document.getElementById('t').value`); v != want {
+			t.Errorf("after %s: value %q, want %q", label, v, want)
+		}
+	}
+	expect("type abc", []string{"a", "b", "c"}, []string{"a", "b", "c"}, typeText("#t", "abc"))
+	expect("Command+A before cutting", []string{"abc", "selected"}, silent, press("Meta+a"))
+	expect("Command+X", []string{"(lower pitch)", "abc"}, silent, press("Meta+x"))
+	value("Command+X", "")
+	expect("Command+V", []string{"abc"}, silent, press("Meta+v"))
+	value("Command+V", "abc")
+	expect("Command+Z", []string{"(lower pitch)", "abc"}, silent, press("Meta+z"))
+	value("Command+Z", "")
+	expect("Shift+Command+Z", []string{"abc"}, silent, press("Shift+Meta+z"))
+	value("Shift+Command+Z", "abc")
+	// The page's paste event is the trusted one Chrome fires: cancelling it
+	// pastes nothing, and VoiceOver says nothing.
+	if _, err := b.active.Evaluate(`() => document.getElementById('t').addEventListener('paste', (e) => {
+		window.__pasteTrusted = e.isTrusted;
+		e.preventDefault();
+	}, { once: true })`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	expect("Command+V cancelled", nil, silent, press("Meta+v"))
+	value("a cancelled Command+V", "abc")
+	if v, _ := b.active.Evaluate(`() => window.__pasteTrusted`); v != true {
+		t.Errorf("Command+V: the paste event's isTrusted %v, want true", v)
+	}
+	expect("Command+A before copying", []string{"abc", "selected"}, silent, press("Meta+a"))
+	expect("Command+C", nil, silent, press("Meta+c"))
+	value("Command+C", "abc")
+	if clip := b.announcer.nvda.clipboard; clip != "abc" {
+		t.Errorf("after Command+C: the clipboard holds %q, want \"abc\"", clip)
+	}
+	expect("Command+X clearing", []string{"(lower pitch)", "abc"}, silent, press("Meta+x"))
+	value("Command+X clearing", "")
+	// Outside a field Command+C copies the page's selection too.
+	if _, err := b.active.Evaluate(`() => {
+		const card = document.getElementById('card'); card.focus();
+		getSelection().selectAllChildren(card);
+	}`); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
+	browseStep(t, b, press("Meta+c"))
+	if clip := b.announcer.nvda.clipboard; clip != "Card body" {
+		t.Errorf("after Command+C on the page: the clipboard holds %q, want \"Card body\"", clip)
+	}
+	if err := b.active.Focus("#t"); err != nil {
+		t.Fatal(err)
+	}
+	browseStep(t, b)
 	// Change Pitch, the default for capitals and for deleting: VoiceOver's
 	// "(higher pitch)" before a typed capital, "(lower pitch)" before the
 	// text deleted, each an item of VoiceOver's alone; NVDA's own capital

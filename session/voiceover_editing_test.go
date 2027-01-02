@@ -261,10 +261,24 @@ func TestVoiceOverKeyEchoes(t *testing.T) {
 		{"Option+ArrowLeft", true, false}, {"Opt+ArrowRight", true, false}, {"Option+Shift+ArrowLeft", true, false}, {"Option+Backspace", true, false},
 		{"Meta+ArrowLeft", true, false}, {"Command+ArrowRight", true, false}, {"Meta+ArrowUp", true, false}, {"Meta+ArrowDown", true, false},
 		{"Shift+Meta+ArrowLeft", true, false}, {"Shift+Meta+ArrowDown", true, false}, {"Meta+Backspace", true, false},
-		{"Option+ArrowUp", true, true}, {"Option+Delete", true, false}, {"Meta+c", false, false}, {"Meta+Alt+ArrowRight", false, false}, {"Meta+Control+ArrowLeft", false, false}, {"Meta+Delete", false, false},
+		{"Option+ArrowUp", true, true}, {"Option+Delete", true, false}, {"Meta+Alt+ArrowRight", false, false}, {"Meta+Control+ArrowLeft", false, false}, {"Meta+Delete", false, false},
+		// The Edit menu's keys echo the text they put in or took out (copying
+		// none); Control's and the other Command letters don't.
+		{"Meta+z", true, false}, {"Shift+Meta+z", true, false}, {"Meta+x", true, false}, {"Meta+c", true, false}, {"Command+v", true, false},
+		{"Control+z", false, false}, {"Control+v", false, false}, {"Meta+Control+v", false, false}, {"Shift+Meta+v", false, false}, {"Meta+b", false, false},
 	} {
 		if echoes, line := voiceOverKeyEchoes(parseKey(c.key)); echoes != c.echoes || line != c.line {
 			t.Errorf("%s: echoes %v line %v, want %v %v", c.key, echoes, line, c.echoes, c.line)
+		}
+	}
+	// Those that change the text edit it as a typed key does: echoed even
+	// while a popup row is VoiceOver's focus.
+	for key, want := range map[string]bool{
+		"Meta+z": true, "Shift+Meta+z": true, "Meta+x": true, "Meta+v": true,
+		"Meta+c": false, "Meta+a": false, "Meta+Backspace": false, "Control+v": false,
+	} {
+		if got := voiceOverKeyEdits(parseKey(key)); got != want {
+			t.Errorf("voiceOverKeyEdits(%q) = %v, want %v", key, got, want)
 		}
 	}
 }

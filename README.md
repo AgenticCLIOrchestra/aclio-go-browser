@@ -1409,12 +1409,18 @@ forward). In a focused input, textarea or `contenteditable`, as Apple's
 beginning of the previous word / the end of the next, Command+ArrowLeft / ArrowRight to the beginning / end of the
 line, Command+ArrowUp / ArrowDown to the beginning / end of the document, with Shift each selects to there;
 Option+ArrowUp / ArrowDown move to the beginning / end of the paragraph (with Shift, selecting to there), Option+Backspace deletes the word left of the caret, Option+Delete the word right of it, Command+Backspace the text to the line's start, and Command+A
-selects all. The key is sent with macOS's editing command (CDP `Input.dispatchKeyEvent`'s `commands`, as Playwright
-sends them on a Mac host: `MoveWordLeft`, `MoveToLeftEndOfLineAndModifySelection`, `MoveToEndOfParagraph`, `DeleteWordBackward`, `DeleteWordForward`, …), which
+selects all. Command+Z, Shift+Command+Z, Command+X, Command+C and Command+V are the Edit menu's key equivalents
+(Chrome's `undo:`, `redo:`, `cut:`, `copy:` and `paste:`, which run `WebContents::Undo`, `Redo`, `Cut`, `Copy` and
+`Paste` on the focused frame): they undo, redo, cut, copy and paste, with the page's trusted `cut`, `copy` and `paste`
+events, which it can cancel, and the session's clipboard (what NVDA or the page copied). The key is sent with macOS's editing command (CDP `Input.dispatchKeyEvent`'s `commands`, as Playwright
+sends them on a Mac host: `MoveWordLeft`, `MoveToLeftEndOfLineAndModifySelection`, `MoveToEndOfParagraph`, `DeleteWordBackward`, `DeleteWordForward`, `Undo`, `Paste`, …), which
 Chromium runs as the keydown's default action, so a page's keydown calling `preventDefault` cancels the edit. Outside
-an editable element they are pressed as before (Command+ArrowLeft goes back). VoiceOver echoes them (see VoiceOver in
-an editable field); NVDA, which runs on Windows and has no Option or Command key, says nothing for them, neither a
-caret echo nor a selection report, as before.
+an editable element they are pressed as before (Command+ArrowLeft goes back), but for Command+C, which copies the
+page's selection. VoiceOver echoes them (see VoiceOver in an editable field): a paste or redo the text put in ("Hello"),
+a cut or undo the text taken out as "When deleting text" says it, a copy nothing, and no "Undo Typing"-style words,
+as Chromium posts only the value change (`BrowserAccessibilityManagerMac::OnAtomicUpdateFinished`, medium confidence
+on the wording). NVDA, which runs on Windows and has no Option or Command key (Command is its Windows key), says
+nothing for them, neither a caret echo nor a selection report, as before.
 
 Chrome's Windows keys that take focus out of the page or open a tab are performed as well (`session/omnibox.go`; the
 chromium reference lacks `accelerator_table.cc`, so they are Chrome's documented shortcuts): Control+L and Alt+D focus

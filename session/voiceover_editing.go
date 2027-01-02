@@ -143,7 +143,10 @@ func voiceOverCaretOf(a *announcer) voiceOverCaret {
 // (macEditingCommand): Command+ArrowLeft / ArrowRight the text passed,
 // Command+ArrowUp / ArrowDown the line arrived on when the caret went to
 // another line (voiceOverCaret.docMove), Command+Delete the text deleted,
-// with Shift the selection's change.
+// with Shift the selection's change, and the Edit menu's Command+Z,
+// Shift+Command+Z, Command+X and Command+V the text they put in or took out
+// (Chromium posts only the value change, no "Undo Typing"-style words);
+// Command+C changes nothing, so says nothing.
 func voiceOverKeyEchoes(k key) (echoes, line bool) {
 	if voiceOverSelectAll(k) {
 		return true, false
@@ -166,11 +169,15 @@ func voiceOverKeyEchoes(k key) (echoes, line bool) {
 }
 
 // voiceOverKeyEdits reports whether k changes the field's text as a typed
-// key does (a character, Space, Backspace, Delete): VoiceOver echoes it
-// even while a popup row is its focus. Enter, Tab, Escape and the keys that
-// move in the popup are not.
+// key does (a character, Space, Backspace, Delete, and the Edit menu's
+// Command+Z, Shift+Command+Z, Command+X and Command+V: macEditKeyEdits):
+// VoiceOver echoes it even while a popup row is its focus. Enter, Tab,
+// Escape and the keys that move in the popup are not.
 func voiceOverKeyEdits(k key) bool {
 	if k.isChar() {
+		return true
+	}
+	if macEditKeyEdits(k) {
 		return true
 	}
 	if k.ctrl || k.alt || k.meta || k.cmd || k.nvda || k.vo {

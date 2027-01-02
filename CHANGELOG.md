@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.468.4] - 2027-01-02
+
+### Fixed
+- VoiceOver (Mac): Command+Z, Shift+Command+Z, Command+X, Command+C and Command+V now undo, redo, cut, copy and paste, as in Chrome on macOS. There they are the Edit menu's key equivalents (Apple's [Mac keyboard shortcuts](https://support.apple.com/en-us/102650)). The page's keydown comes first (`performKeyEquivalent:`), then Chrome's `undo:`, `redo:`, `cut:`, `copy:` and `paste:` run `WebContents::Undo`, `Redo`, `Cut`, `Copy` and `Paste` on the focused frame. The simulated Chrome runs on Linux, which has no binding for Meta+Z/X/C/V, so before this change these keys did nothing in a field, and a tester's paste or undo silently failed.
+  - In an input, a textarea or a contenteditable, the keys edit. The page gets its trusted `cut`, `copy` and `paste` events and can cancel them, and a keydown calling `preventDefault` cancels the command, as for the other Mac editing keys. They use the session's clipboard: what the page or NVDA copied.
+  - Outside a field, Command+C copies the page's selection. The other keys still do nothing to the page.
+  - VoiceOver echoes the change once, from the field's value change (`BrowserAccessibilityManagerMac::OnAtomicUpdateFinished`, `computeTextEdit`: `AXTextEditTypeInsert` / `Delete`), the same way it echoes a paste or a deletion. Pasting "abc" says "abc". Cutting or undoing typed "abc" says it as "When deleting text" has it ("(lower pitch)", "abc" by default). Copying says nothing. Chromium posts no "Undo Typing"-style words, so VoiceOver says none. Confidence is medium on the wording.
+  - NVDA is unchanged. To NVDA, Command is the Windows key: it hears no gesture, echo or selection report for these keys, as for the other Mac editing keys. Control+Z/X/C/V are unchanged for both readers.
+- Code: `macEditingCommands` (`session/maceditkeys.go`) gives the keys `Undo`, `Redo`, `Cut`, `Copy` and `Paste`, and `pressWithCommand` sends them with the keydown. `pressOnPage` sends Copy outside an editable element too (`macPageCommand`). `voiceOverKeyEdits` counts the keys that change the text (`macEditKeyEdits`).
+- Docs: the README's paragraph on the Mac's text editing keys.
+- Tests: `TestMacEditingCommand` and `TestVoiceOverKeyEchoes` cover the new keys. `TestE2EVoiceOverEditingEcho` types "abc", then runs Command+A, Command+X, Command+V, Command+Z, Shift+Command+Z, a paste the page cancels, Command+C in the field and Command+C on the page's selection. It checks the field's value, the clipboard, VoiceOver's echo and NVDA's silence.
+
 ## [0.468.3] - 2027-01-02
 
 ### Fixed
@@ -6771,6 +6783,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.468.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.3...v0.468.4
 [0.468.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.2...v0.468.3
 [0.468.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.1...v0.468.2
 [0.468.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.0...v0.468.1

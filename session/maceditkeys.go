@@ -29,7 +29,16 @@ import (
 //     (deleteWordBackward:); Option+Delete: the word right of it
 //     (deleteWordForward:); Command+Backspace: the text to the line's start
 //     (deleteToBeginningOfLine:);
-//   - Command+A: all of it selected (selectAll:).
+//   - Command+A: all of it selected (selectAll:);
+//   - Command+Z, Shift+Command+Z, Command+X, Command+C, Command+V: the Edit
+//     menu's key equivalents, undo:, redo:, cut:, copy: and paste:, which
+//     Chrome (RenderWidgetHostViewMacEditCommandHelper) runs as
+//     WebContents::Undo, Redo, Cut, Copy and Paste on the focused frame once
+//     the page's keydown didn't cancel the key (performKeyEquivalent:). Cut,
+//     Copy and Paste fire the page's trusted cut, copy and paste events, which
+//     it can cancel, with Chrome's clipboard (the session's: the announcer
+//     records what is copied, writeClipboard writes NVDA's). Copy acts outside
+//     an editable element too, on the page's selection (macPageCommand).
 //
 // Playwright sends these commands with the key (CDP's
 // Input.dispatchKeyEvent commands field) only on a Mac host, from its
@@ -47,7 +56,8 @@ import (
 // macEditingCommands are the Chromium editing commands macOS's key bindings
 // give k in an editable element, none for no binding (Playwright's
 // macEditingCommands): Option (not Alt: that stays Chrome's Windows keys) or
-// Command (Meta) with an arrow, Backspace or Delete, and Command+A.
+// Command (Meta) with an arrow, Backspace or Delete, Command+A, and the Edit
+// menu's Command+Z, Shift+Command+Z, Command+X, Command+C and Command+V.
 func macEditingCommands(k key) []string {
 	if k.ctrl || k.nvda || k.vo || k.fn || k.numLock {
 		return nil
@@ -73,6 +83,21 @@ func macEditingCommands(k key) []string {
 		case "a", "KeyA":
 			if !k.shift {
 				return []string{"SelectAll"}
+			}
+		case "z", "Z", "KeyZ":
+			if k.shift {
+				return []string{"Redo"}
+			}
+			return []string{"Undo"}
+		}
+		if !k.shift {
+			switch k.base {
+			case "x", "X", "KeyX":
+				return []string{"Cut"}
+			case "c", "C", "KeyC":
+				return []string{"Copy"}
+			case "v", "V", "KeyV":
+				return []string{"Paste"}
 			}
 		}
 	case k.option && !command:
@@ -171,10 +196,28 @@ func optionSide(s string) string {
 // with its macOS editing command (see the file comment), anything else
 // through Playwright's keyboard.
 func pressOnPage(page playwright.Page, key string) error {
-	if cmds := macEditingCommands(parseKey(key)); len(cmds) > 0 && focusedEditable(page) {
+	if cmds := macEditingCommands(parseKey(key)); len(cmds) > 0 && (macPageCommand(cmds) || focusedEditable(page)) {
 		return pressWithCommand(page, key, cmds)
 	}
 	return page.Keyboard().Press(optionAsAlt(key))
+}
+
+// macPageCommand reports whether cmds, a Mac editing key's commands, act
+// outside an editable element too: Command+C's Copy (the Edit menu's copy:,
+// WebContents::Copy) copies the page's selection wherever focus is.
+func macPageCommand(cmds []string) bool {
+	return len(cmds) == 1 && cmds[0] == "Copy"
+}
+
+// macEditKeyEdits reports whether k is one of the Edit menu's keys that
+// change a field's text: Command+Z (Undo), Shift+Command+Z (Redo),
+// Command+X (Cut) and Command+V (Paste). Command+C (Copy) changes nothing.
+func macEditKeyEdits(k key) bool {
+	switch macEditingCommand(k) {
+	case "Undo", "Redo", "Cut", "Paste":
+		return true
+	}
+	return false
 }
 
 // focusedEditable reports whether the element focus is in is editable: an
@@ -244,6 +287,18 @@ var macEditingKeys = map[string]keyEventInfo{
 	"a":          {"a", "KeyA", 65, 0},
 	"A":          {"a", "KeyA", 65, 0},
 	"KeyA":       {"a", "KeyA", 65, 0},
+	"c":          {"c", "KeyC", 67, 0},
+	"C":          {"c", "KeyC", 67, 0},
+	"KeyC":       {"c", "KeyC", 67, 0},
+	"v":          {"v", "KeyV", 86, 0},
+	"V":          {"v", "KeyV", 86, 0},
+	"KeyV":       {"v", "KeyV", 86, 0},
+	"x":          {"x", "KeyX", 88, 0},
+	"X":          {"x", "KeyX", 88, 0},
+	"KeyX":       {"x", "KeyX", 88, 0},
+	"z":          {"z", "KeyZ", 90, 0},
+	"Z":          {"z", "KeyZ", 90, 0},
+	"KeyZ":       {"z", "KeyZ", 90, 0},
 }
 
 // pressWithCommand presses key on page as Playwright's keyboard does (its
