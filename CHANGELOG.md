@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.467.0] - 2027-01-02
+
+### Added
+- VoiceOver: the Mac's version of Chrome's print preview, opt-in. The new `Preset.VoiceOverMacPrintPreview` (`session.Opts.MacPrintPreview`; off by default) makes the print preview opened by `window.print()`, Control+P, Command+P or File > Print… the one Chrome shows on a Mac. Before, it was always Windows' version, and the Mac difference was only documented. What changes with it on:
+  - The destination is "Save as PDF", so the action button is "Save" (`button_strip.ts`: `saveButton` when `isPdf_()`), where focus lands first. As it opens, VoiceOver says "Print", "dialog", "Save", "button".
+  - Cancel comes before Save (`button_strip.html.ts`'s `<if expr="not is_win">`). The tab order is Destination, Cancel, Save, so Shift+Tab from Save goes to Cancel. VoiceOver's VO+ArrowRight / VO+ArrowLeft walk (`jsVOItems`) goes over the title, Destination, Cancel, Save.
+  - VoiceOver's copy of the Destination box (`jsDialogVOElement`) says "Save as PDF", "Destination", "menu pop-up", "collapsed", "button".
+  - Results say Save where they said Print ("Pressed Save: …", "VoiceOver pressed Save: …", saving the PDF not simulated). The opening result names the Mac's version, and NVDA+B's result lists its controls in its order.
+- Evidence: Chromium's `chrome/browser/resources/print_preview/ui/button_strip.html.ts` and `button_strip.ts`. Confidence is high for the order, the Save/Print rule and the initial focus, and medium-low that "Save as PDF" is a Mac's default destination (only with no printer installed, or when it was used last). The exact utterance is low confidence (no recording).
+- NVDA: the dialog and keyboard focus are shared, so with the option on NVDA hears the Mac dialog in its own words ("Print", "dialog", "Save", "button"; "Destination", "combo box", "Save as PDF", "collapsed"), as with `VoiceOverMacColorPanel`. With the option off (the default), NVDA's and VoiceOver's output is unchanged.
+- The option needs `Perceive.Focused` (`Validate`), and the agent's prompt describes the Mac dialog when it is on (`voiceOverMacPrintPreviewGuide`).
+- Code: `printPreviewWords` and `printPreviewControls` are now functions of the dialog (`jd.mac`). The new `printPreviewPressed` and `printPreviewControlNames` are used by the key results. `openPrintPreview` takes the option. Object navigation's Colors-panel focus rule (`winreview.go`) now checks the dialog's kind.
+- Docs: the README's "Chrome's print preview" paragraph and its `Preset` listing, `printpreview.go`'s file comment, agent/SCREEN_READER.md.
+- Tests: `TestPrintPreview`'s new "Mac" case (opening, the Tab and Shift+Tab order, VO+ArrowRight / VO+ArrowLeft, Enter, Space and VO+Space on Save, NVDA+B) and "Windows results" case (the default's results unchanged). `TestE2EPrintDialog` has a Mac-option case (click and Command+P opening, Tab order, the VO walk, Enter on Save). Also `TestValidateMacPrintPreview`, `TestSessionOpts` and `TestVoiceOverMacPrintPreviewInPrompt`.
+
 ## [0.466.0] - 2027-01-01
 
 ### Added
@@ -6701,6 +6716,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.467.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.466.0...v0.467.0
 [0.466.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.465.1...v0.466.0
 [0.465.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.465.0...v0.465.1
 [0.465.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.464.0...v0.465.0

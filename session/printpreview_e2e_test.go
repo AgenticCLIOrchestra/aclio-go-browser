@@ -166,4 +166,54 @@ func TestE2EPrintDialog(t *testing.T) {
 	open("click on Print invoice", click("#p"))
 	browseStep(t, b, press("Escape"))
 	closed("Escape")
+
+	// Opts.MacPrintPreview: the Mac's print preview, "Save as PDF" its
+	// destination, so focus lands on Save; Cancel comes before Save in the
+	// tab order and VoiceOver's walk; Enter on Save closes it. NVDA hears
+	// the same dialog in its own words.
+	browseStep(t, b, js(`window.block = false`))
+	b.macPrintPreview = true
+	macOpened := []string{"Print", "dialog", "Save", "button"}
+	macDestination := []string{"Destination", "combo box", "Save as PDF", "collapsed"}
+	macDestinationVO := []string{"Save as PDF", "Destination", "menu pop-up", "collapsed", "button"}
+	for _, a := range []action.Action{click("#p"), press("Command+P")} {
+		nvda, vo, results = browseStep(t, b, a)
+		if !slices.Equal(nvda, macOpened) || !slices.Equal(vo, macOpened) || !dialogOpen(gateOf(b)) {
+			t.Fatalf("Mac, %v: NVDA %q, VoiceOver %q, want both %q", a.Type, nvda, vo, macOpened)
+		}
+		if len(results) == 0 || !strings.Contains(results[len(results)-1], "the Mac's version") || !strings.Contains(results[len(results)-1], "Save writes no PDF") {
+			t.Errorf("Mac, %v: results %q", a.Type, results)
+		}
+		if a.Type == action.TypeClick {
+			browseStep(t, b, press("Escape"))
+			closed("Mac, Escape")
+		}
+	}
+	for _, s := range []struct {
+		key      string
+		nvda, vo []string
+	}{
+		{"Shift+Tab", []string{"Cancel", "button"}, []string{"Cancel", "button"}},
+		{"Shift+Tab", macDestination, macDestinationVO},
+		{"Tab", []string{"Cancel", "button"}, []string{"Cancel", "button"}},
+		{"Tab", []string{"Save", "button"}, []string{"Save", "button"}},
+		// VoiceOver's cursor, on Save with focus: the end, then back over
+		// Cancel, Destination and the title, and forward again.
+		{"VO+ArrowRight", nil, []string{voSoundBoundary}},
+		{"VO+ArrowLeft", []string{"Cancel", "button"}, []string{"Cancel", "button"}},
+		{"VO+ArrowLeft", macDestination, macDestinationVO},
+		{"VO+ArrowLeft", nil, []string{"Print"}},
+		{"VO+ArrowRight", nil, macDestinationVO},
+		{"VO+ArrowRight", []string{"Cancel", "button"}, []string{"Cancel", "button"}},
+		{"VO+ArrowRight", []string{"Save", "button"}, []string{"Save", "button"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(s.key)); !slices.Equal(nvda, s.nvda) || !slices.Equal(vo, s.vo) || !dialogOpen(gateOf(b)) {
+			t.Errorf("Mac, %s in the print preview: NVDA %q, VoiceOver %q, want %q, %q", s.key, nvda, vo, s.nvda, s.vo)
+		}
+	}
+	nvda, vo, results = browseStep(t, b, press("Enter"))
+	closed("Mac, Save")
+	if !slices.Equal(vo, voBack) || len(nvda) == 0 || len(results) != 1 || !strings.Contains(results[0], "Pressed Save") || !strings.Contains(results[0], "isn't simulated") {
+		t.Errorf("Mac, Enter on Save: NVDA %q, VoiceOver %q, results %q", nvda, vo, results)
+	}
 }

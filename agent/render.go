@@ -186,6 +186,9 @@ func screenReaderText(p preset.Preset) string {
 	if p.VoiceOverMacColorPanel {
 		text += "\n\n" + voiceOverMacColorPanelGuide
 	}
+	if p.VoiceOverMacPrintPreview {
+		text += "\n\n" + voiceOverMacPrintPreviewGuide
+	}
 	if p.VoiceOverDetectLanguagesOff {
 		text += "\n\n" + fmt.Sprintf(voiceOverDetectLanguagesOffGuide, voiceOverLanguageName(p.VoiceOverLocale))
 	}
@@ -583,6 +586,15 @@ each change gives the input its colour at once and fires ` + "`input`" + ` on th
 the panel, and so does a click on the page; closing fires ` + "`change`" + ` once if the colour changed, and
 VoiceOver reads the page's focus again. Other page actions fail while the panel is open.
 NVDA hears the same panel and page, in its own words, as if it ran on a Mac.`
+
+// voiceOverMacPrintPreviewGuide is the screen reader guide's note for a
+// preset with VoiceOverMacPrintPreview on.
+const voiceOverMacPrintPreviewGuide = `Chrome's print preview is the Mac's here, not Windows': its destination is "Save as PDF", so
+its action button is "Save", not "Print", and focus starts on it (VoiceOver says "Print", "dialog", "Save", "button").
+Cancel comes before Save: Tab and Shift+Tab go round Destination ("Save as PDF", "Destination", "menu pop-up",
+"collapsed", "button"), Cancel and Save, and VO+ArrowRight walks the title, Destination, Cancel, Save in that order.
+Enter or Space on Save closes the dialog; saving the PDF isn't simulated. NVDA hears the same dialog, in its own
+words, as if it ran on a Mac.`
 
 // voiceOverDetectLanguagesOffGuide is the screen reader guide's note for a
 // preset with VoiceOver Utility's Speech > Voices > "Detect Languages" off.

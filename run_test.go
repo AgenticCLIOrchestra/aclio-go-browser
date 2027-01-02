@@ -166,6 +166,12 @@ func TestSessionOpts(t *testing.T) {
 	if o := sessionOpts(Options{}, preset.Preset{VoiceOverMacColorPanel: true}, Dirs{}); !o.MacColorPanel || o.MacSelectKeys {
 		t.Errorf("VoiceOverMacColorPanel: MacColorPanel %v, MacSelectKeys %v", o.MacColorPanel, o.MacSelectKeys)
 	}
+	if o.MacPrintPreview {
+		t.Error("MacPrintPreview on by default")
+	}
+	if o := sessionOpts(Options{}, preset.Preset{VoiceOverMacPrintPreview: true}, Dirs{}); !o.MacPrintPreview || o.MacColorPanel {
+		t.Errorf("VoiceOverMacPrintPreview: MacPrintPreview %v, MacColorPanel %v", o.MacPrintPreview, o.MacColorPanel)
+	}
 }
 
 func TestErrTurnLimitIsMatchable(t *testing.T) {

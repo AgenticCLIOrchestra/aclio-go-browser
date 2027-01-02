@@ -334,7 +334,9 @@ type jsDialog struct {
 	// see colorpanel.go): colors are its Red, Green and Blue sliders, text
 	// its Hex Color # field's text, colorStart the colour it opened on, and
 	// colorLive the colour a key just chose, given to the input once a.mu is
-	// let go (applyColorLive), "" for none.
+	// let go (applyColorLive), "" for none. In Chrome's print preview, mac
+	// makes it the Mac's (Opts.MacPrintPreview, see printpreview.go): "Save
+	// as PDF", Save, and Cancel before Save.
 	mac        bool
 	colorStart string
 	colorLive  string
@@ -412,7 +414,7 @@ func jsDialogControls(jd *jsDialog) []jsControl {
 		return colorChooserControls // see colorchooser.go
 	}
 	if jd.kind == printPreviewKind {
-		return printPreviewControls // see printpreview.go
+		return printPreviewControls(jd) // see printpreview.go
 	}
 	if jd.kind == fileChooserKind && jd.errorBox != "" {
 		return []jsControl{jsMessageOK}
@@ -1180,11 +1182,11 @@ func jsDialogVOKey(a *announcer, jd *jsDialog, k key) (msg string, accept, close
 				sayJSDialogControl(a, jd)
 				sayJSDialogVO(a, jd)
 			}
-			return fmt.Sprintf("VoiceOver pressed the print preview's %s pop-up button (%q), which opens its menu of printers; that menu isn't simulated, so nothing is said.", printPreviewWords.destination, printPreviewWords.printer), false, false
+			return fmt.Sprintf("VoiceOver pressed the print preview's %s pop-up button (%q), which opens its menu of printers; that menu isn't simulated, so nothing is said.", printPreviewWords(jd).destination, printPreviewWords(jd).printer), false, false
 		case preview && it.control == jsCancel:
-			return "VoiceOver pressed Cancel: Chrome closed its print preview without printing, and focus went back to the page.", false, true
+			return "VoiceOver pressed Cancel: Chrome closed its print preview " + printPreviewClosedWithout(jd) + ", and focus went back to the page.", false, true
 		case preview:
-			return "VoiceOver pressed Print: Chrome would print the page now, which isn't simulated (nothing was printed); its print preview closed, and focus went back to the page.", true, true
+			return "VoiceOver pressed " + printPreviewPressed(jd), true, true
 		case chooser && jd.goTo:
 			return "VoiceOver's cursor is on the \"Go to the folder:\" field, which has focus: type an artifact's name and press Return to go to it.", false, false
 		case it.control == jsField:

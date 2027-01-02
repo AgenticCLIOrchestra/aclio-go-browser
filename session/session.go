@@ -126,6 +126,17 @@ type Opts struct {
 	// panel and page in its own unchanged wording. It changes nothing in
 	// Firefox.
 	MacColorPanel bool
+	// MacPrintPreview has Chrome's print preview (window.print(),
+	// Control+P, Command+P) be the Mac's version (see printpreview.go):
+	// "Save as PDF" its destination, so its action button is "Save", where
+	// focus lands first, and the button strip's Cancel comes before Save
+	// (tab order Destination, Cancel, Save; VoiceOver's VO+ArrowRight walk
+	// the same). Off (the default), both screen readers get Windows'
+	// version ("Microsoft Print to PDF", Print before Cancel), as before.
+	// On, VoiceOver meets the Mac dialog; NVDA, which has no Mac version,
+	// hears the same dialog in its own unchanged wording. It changes
+	// nothing in Firefox.
+	MacPrintPreview bool
 }
 
 // Browser is one live browser session. Its fields are private: use the
@@ -151,6 +162,9 @@ type Browser struct {
 	// macColorPanel has a colour input open the Mac's Colors panel, not
 	// Windows' Color dialog (Opts.MacColorPanel, see colorpanel.go).
 	macColorPanel bool
+	// macPrintPreview has Chrome's print preview be the Mac's
+	// (Opts.MacPrintPreview, see printpreview.go).
+	macPrintPreview bool
 	// contentLangs are the documents' Content-Language headers (their first
 	// language) by URL, from every response since Open (see doclang.go).
 	contentLangs *sync.Map
@@ -266,7 +280,7 @@ func Open(opts Opts) (*Browser, error) {
 	if err != nil {
 		return nil, fmt.Errorf("session: starting playwright (call browserinstall.Ensure first?): %w", err)
 	}
-	b := &Browser{engine: eng, pw: pw, artifactsDir: opts.ArtifactsDir, contentLangs: &sync.Map{}, macColorPanel: opts.MacColorPanel}
+	b := &Browser{engine: eng, pw: pw, artifactsDir: opts.ArtifactsDir, contentLangs: &sync.Map{}, macColorPanel: opts.MacColorPanel, macPrintPreview: opts.MacPrintPreview}
 	b.logs = startLogs(opts, eng)
 
 	if err := launch(b, browserType(pw, eng), opts, size); err != nil {

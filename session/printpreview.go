@@ -2,6 +2,7 @@ package session
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
@@ -87,48 +88,91 @@ import (
 // key. Both readers share one dialog, so NVDA hears it opened either way too
 // (after Command+P, where before NVDA heard nothing of the key).
 //
-// The dialog is shared with NVDA, so VoiceOver hears Windows' version of
-// it: the destination ("Microsoft Print to PDF", Windows' own printer: low
-// confidence on a Mac, where it would be the Mac's default printer or "Save
-// as PDF") and the button strip's order, Print before Cancel, which is
-// Windows' (button_strip.html.ts has Cancel before Print under
-// <if expr="not is_win">). VoiceOver's VO+ArrowRight walk keeps the shared
-// tab order rather than the Mac's, as keyboard focus (shared) follows it. That a Mac's
-// order differs is high confidence; it is documented rather than
-// simulated, as the Color dialog keeps Windows' controls. The exact
-// utterance is low confidence (no recording of VoiceOver in Chrome's print
-// preview exists); the strings are high confidence.
+// The dialog is shared with NVDA, so by default VoiceOver hears Windows'
+// version of it: the destination ("Microsoft Print to PDF", Windows' own
+// printer) and the button strip's order, Print before Cancel, which is
+// Windows' (button_strip.html.ts has Cancel before the action button under
+// <if expr="not is_win">), VoiceOver's VO+ArrowRight walk keeping that tab
+// order as keyboard focus (shared) follows it. With Opts.MacPrintPreview
+// (the preset's VoiceOverMacPrintPreview; off by default), the dialog is
+// the Mac's instead (jd.mac: printPreviewWords, printPreviewControls): its
+// destination "Save as PDF", as on a Mac with no printer installed, so the
+// action button is "Save" (button_strip.ts: IDS_PRINT_PREVIEW_SAVE_BUTTON
+// when isPdf_(), the destination Chrome's PDF_PRINTER), where focus lands
+// as the preview is ready ("Print", "dialog", "Save", "button"); and Cancel
+// before Save, the tab order Destination, Cancel, Save, which jsVOItems'
+// walk follows (the title, Destination, Cancel, Save). VoiceOver's copy
+// says the destination as "Save as PDF", "Destination", "menu pop-up",
+// "collapsed", "button"; results say Save where they say Print. NVDA, which
+// has no Mac version, hears the same Mac dialog (shared, as is keyboard
+// focus) in its own unchanged words, as with the Mac's Colors panel
+// (colorpanel.go). That a Mac's order differs, and the Save/Print rule, are
+// high confidence; that "Save as PDF" is a Mac's default destination is
+// medium-low (it is only with no printer installed, or when it was used
+// last). The exact utterance is low confidence (no recording of VoiceOver
+// in Chrome's print preview exists); the strings are high confidence.
 
 // printPreviewKind is the print preview's jsDialog kind.
 const printPreviewKind = "printpreview"
 
-// printPreviewWords are Chrome's words for its print preview, all in one
+// printPreviewText are Chrome's words for its print preview, all in one
 // place (see the file comment for their sources and confidence).
-var printPreviewWords = struct {
+type printPreviewText struct {
 	// title is the dialog's accessible name (IDS_PRINT_PREVIEW_TITLE).
 	title string
 	// destination is the Destination combo box's label
 	// (IDS_PRINT_PREVIEW_DESTINATION_LABEL), printer the destination it
 	// shows (low confidence: the user's default printer).
 	destination, printer string
-	// print and cancel are the button strip's buttons
-	// (IDS_PRINT_PREVIEW_PRINT_BUTTON, IDS_CANCEL).
+	// print and cancel are the button strip's buttons: the action button
+	// (IDS_PRINT_PREVIEW_PRINT_BUTTON, "Print"; with "Save as PDF" as the
+	// destination, IDS_PRINT_PREVIEW_SAVE_BUTTON, "Save") and IDS_CANCEL.
 	print, cancel string
-}{
-	title:       "Print",
-	destination: "Destination",
-	printer:     "Microsoft Print to PDF",
-	print:       "Print",
-	cancel:      "Cancel",
+}
+
+// printPreviewWin is Windows' print preview (the default); printPreviewMac
+// is the Mac's (Opts.MacPrintPreview), "Save as PDF" its destination, so
+// its action button is "Save" (button_strip.ts's isPdf_()).
+var (
+	printPreviewWin = printPreviewText{
+		title:       "Print",
+		destination: "Destination",
+		printer:     "Microsoft Print to PDF",
+		print:       "Print",
+		cancel:      "Cancel",
+	}
+	printPreviewMac = printPreviewText{
+		title:       "Print",
+		destination: "Destination",
+		printer:     "Save as PDF",
+		print:       "Save",
+		cancel:      "Cancel",
+	}
+)
+
+// printPreviewWords are the words of the print preview jd: the Mac's with
+// jd.mac (Opts.MacPrintPreview), else Windows'.
+func printPreviewWords(jd *jsDialog) printPreviewText {
+	if jd.mac {
+		return printPreviewMac
+	}
+	return printPreviewWin
 }
 
 // printDestination is the print preview's Destination combo box, a
-// jsControl of its own; its Print and Cancel buttons are jsOK and jsCancel.
+// jsControl of its own; its action button (Print, or Save on the Mac's)
+// and Cancel are jsOK and jsCancel.
 const printDestination jsControl = 150
 
-// printPreviewControls are the print preview's simulated controls, in tab
-// order.
-var printPreviewControls = []jsControl{printDestination, jsOK, jsCancel}
+// printPreviewControls are the print preview jd's simulated controls, in
+// tab order: the settings, then the button strip, its action button before
+// Cancel on Windows, after it on a Mac (jd.mac; button_strip.html.ts).
+func printPreviewControls(jd *jsDialog) []jsControl {
+	if jd.mac {
+		return []jsControl{printDestination, jsCancel, jsOK}
+	}
+	return []jsControl{printDestination, jsOK, jsCancel}
+}
 
 // The NodeIDs of the print preview's simulated controls.
 const printPreviewNode = 490
@@ -138,19 +182,20 @@ const printPreviewNode = 490
 // <select>).
 func printPreviewElement(jd *jsDialog) *preset.FocusedElement {
 	str := func(s string) *string { return &s }
-	dialog := []preset.ContextItem{{Role: "dialog", Name: printPreviewWords.title}}
+	w := printPreviewWords(jd)
+	dialog := []preset.ContextItem{{Role: "dialog", Name: w.title}}
 	switch jd.focus {
 	case printDestination:
-		fe := &preset.FocusedElement{Role: str("combobox"), Name: str(printPreviewWords.destination), Value: str(printPreviewWords.printer), NodeID: printPreviewNode, Context: dialog}
+		fe := &preset.FocusedElement{Role: str("combobox"), Name: str(w.destination), Value: str(w.printer), NodeID: printPreviewNode, Context: dialog}
 		// A <select>: collapsed, with Chromium's menu popup (which NVDA
 		// doesn't say on a combo box).
 		collapsed, menu := false, "menu"
 		fe.Expanded, fe.HasPopup = &collapsed, &menu
 		return fe
 	case jsCancel:
-		return &preset.FocusedElement{Role: str("button"), Name: str(printPreviewWords.cancel), NodeID: printPreviewNode + 2, Context: dialog}
+		return &preset.FocusedElement{Role: str("button"), Name: str(w.cancel), NodeID: printPreviewNode + 2, Context: dialog}
 	}
-	return &preset.FocusedElement{Role: str("button"), Name: str(printPreviewWords.print), NodeID: printPreviewNode + 1, Context: dialog}
+	return &preset.FocusedElement{Role: str("button"), Name: str(w.print), NodeID: printPreviewNode + 1, Context: dialog}
 }
 
 // printPreviewJS replaces window.print in every frame of the page: a call
@@ -245,16 +290,18 @@ func printPreviewOpened(b *Browser) *string {
 	close(g.opened)
 	g.mu.Unlock()
 	a.mu.Lock()
-	jd := openPrintPreview(a)
+	jd := openPrintPreview(a, b.macPrintPreview)
 	a.mu.Unlock()
 	msg := printPreviewResult(jd, how)
 	return &msg
 }
 
-// openPrintPreview makes the print preview NVDA's to handle, focus on Print,
+// openPrintPreview makes the print preview NVDA's to handle, focus on its
+// action button (Print, or with mac the Mac's Save: Opts.MacPrintPreview),
 // and says it as focus lands in it: NVDA's speech, then VoiceOver's.
-func openPrintPreview(a *announcer) *jsDialog {
-	jd := &jsDialog{kind: printPreviewKind, title: printPreviewWords.title, focus: jsOK}
+func openPrintPreview(a *announcer, mac bool) *jsDialog {
+	jd := &jsDialog{kind: printPreviewKind, mac: mac, focus: jsOK}
+	jd.title = printPreviewWords(jd).title
 	a.nvda.jsDialog = jd
 	a.hint = nil // VoiceOver's pending hint is for the page, frozen now
 	sayJSDialogControl(a, jd)
@@ -273,8 +320,36 @@ func printPreviewResult(jd *jsDialog, how string) string {
 	case "Control+P", "Command+P":
 		by = how + ": Chrome opened its print preview"
 	}
-	return fmt.Sprintf("%s, a modal %q dialog over the tab, which NVDA and VoiceOver read: it is open, and keys go to it until it closes (the page gets none). Focus is on its %s button; Tab and Shift+Tab go round its %s combo box (%q), %s and %s buttons (its other settings and the preview aren't simulated). Enter or Space on %s or %s, or Escape, closes it; VO+ArrowRight / VO+ArrowLeft go over its title and controls, and VO+Space presses the button VoiceOver's cursor is on. Printing itself isn't simulated: %s prints nothing. Both readers hear Windows' version of the dialog (Print before Cancel, a Windows printer); on a Mac its Cancel button comes before Print.",
-		by, jd.title, printPreviewWords.print, printPreviewWords.destination, printPreviewWords.printer, printPreviewWords.print, printPreviewWords.cancel, printPreviewWords.print, printPreviewWords.cancel, printPreviewWords.print)
+	w := printPreviewWords(jd)
+	first, second := w.print, w.cancel // the buttons, in tab order
+	clause := fmt.Sprintf("Printing itself isn't simulated: %s prints nothing.", w.print)
+	closing := "Both readers hear Windows' version of the dialog (Print before Cancel, a Windows printer); on a Mac its Cancel button comes before Print."
+	if jd.mac {
+		first, second = w.cancel, w.print
+		clause = fmt.Sprintf("Saving itself isn't simulated: %s writes no PDF.", w.print)
+		closing = fmt.Sprintf("Both readers hear the Mac's version of the dialog (%q as the destination, so the action button is %s; %s before %s).", w.printer, w.print, w.cancel, w.print)
+	}
+	return fmt.Sprintf("%s, a modal %q dialog over the tab, which NVDA and VoiceOver read: it is open, and keys go to it until it closes (the page gets none). Focus is on its %s button; Tab and Shift+Tab go round its %s combo box (%q), %s and %s buttons (its other settings and the preview aren't simulated). Enter or Space on %s or %s, or Escape, closes it; VO+ArrowRight / VO+ArrowLeft go over its title and controls, and VO+Space presses the button VoiceOver's cursor is on. %s %s",
+		by, jd.title, w.print, w.destination, w.printer, first, second, w.print, w.cancel, clause, closing)
+}
+
+// printPreviewClosedWithout is how a result says the print preview jd closed
+// without its action: printing, or on the Mac's, printing or saving.
+func printPreviewClosedWithout(jd *jsDialog) string {
+	if jd.mac {
+		return "without printing or saving"
+	}
+	return "without printing"
+}
+
+// printPreviewPressed is what pressing the print preview jd's action button
+// reports, after "Pressed " or "VoiceOver pressed ": Print, or on the Mac's
+// (jd.mac), Save, which would save the page as a PDF.
+func printPreviewPressed(jd *jsDialog) string {
+	if jd.mac {
+		return fmt.Sprintf("%s: Chrome would save the page as a PDF now (asking where in a save sheet), which isn't simulated (nothing was saved); its print preview closed, and focus went back to the page.", printPreviewWords(jd).print)
+	}
+	return fmt.Sprintf("%s: Chrome would print the page now, which isn't simulated (nothing was printed); its print preview closed, and focus went back to the page.", printPreviewWords(jd).print)
 }
 
 // printPreviewKeyLocked handles k in the print preview jd with a.mu held
@@ -282,10 +357,11 @@ func printPreviewResult(jd *jsDialog, how string) string {
 // the dialog. VoiceOver hears Tab's focus change as any (sayJSDialogVO).
 func printPreviewKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accept, closes bool) {
 	bare := !k.ctrl && !k.alt && !k.nvda && !k.meta
-	ctrls := printPreviewControls
+	ctrls := printPreviewControls(jd)
+	w := printPreviewWords(jd)
 	switch {
 	case bare && k.base == "Escape":
-		return "Escape: Chrome closed its print preview without printing, and focus went back to the page.", false, true
+		return "Escape: Chrome closed its print preview " + printPreviewClosedWithout(jd) + ", and focus went back to the page.", false, true
 	case bare && k.base == "Tab":
 		i := 0
 		for j, c := range ctrls {
@@ -301,29 +377,53 @@ func printPreviewKeyLocked(a *announcer, jd *jsDialog, k key) (msg string, accep
 		jd.focus = ctrls[i]
 		sayJSDialogControl(a, jd)
 		sayJSDialogVO(a, jd)
-		return fmt.Sprintf("Chrome's print preview: focus moved to %s.", printPreviewControlName(jd.focus)), false, false
+		return fmt.Sprintf("Chrome's print preview: focus moved to %s.", printPreviewControlName(jd, jd.focus)), false, false
 	case bare && (k.base == "Enter" || (k.base == "Space" && k.plain())) && jd.focus == jsCancel:
-		return "Pressed Cancel: Chrome closed its print preview without printing, and focus went back to the page.", false, true
+		return "Pressed Cancel: Chrome closed its print preview " + printPreviewClosedWithout(jd) + ", and focus went back to the page.", false, true
 	case bare && (k.base == "Enter" || (k.base == "Space" && k.plain())) && jd.focus == jsOK:
-		return "Pressed Print: Chrome would print the page now, which isn't simulated (nothing was printed); its print preview closed, and focus went back to the page.", true, true
+		return "Pressed " + printPreviewPressed(jd), true, true
 	case jd.focus == printDestination && bare && (k.base == "ArrowDown" || k.base == "ArrowUp" || k.base == "Home" || k.base == "End" || k.base == "F4" || k.base == "PageDown" || k.base == "PageUp"),
 		jd.focus == printDestination && k.alt && !k.ctrl && !k.nvda && !k.meta && (k.base == "ArrowDown" || k.base == "ArrowUp"):
-		return fmt.Sprintf("Chrome's print preview: the %s combo box's other options (Save as PDF, See more…) aren't simulated, so it stays on %q; the key didn't reach the page.", printPreviewWords.destination, printPreviewWords.printer), false, false
+		others := "Save as PDF, See more…"
+		if jd.mac {
+			others = "See more…"
+		}
+		return fmt.Sprintf("Chrome's print preview: the %s combo box's other options (%s) aren't simulated, so it stays on %q; the key didn't reach the page.", w.destination, others, w.printer), false, false
 	case k.nvda || k.meta || k.ctrl || k.alt:
 		return "Chrome's print preview is open: that key isn't simulated there, and it didn't reach the page.", false, false
 	}
 	return "Chrome's print preview: that key does nothing here, and it didn't reach the page.", false, false
 }
 
-// printPreviewControlName names control c, for a result.
-func printPreviewControlName(c jsControl) string {
+// printPreviewControlName names the print preview jd's control c, for a
+// result.
+func printPreviewControlName(jd *jsDialog, c jsControl) string {
+	w := printPreviewWords(jd)
 	switch c {
 	case printDestination:
-		return fmt.Sprintf("the %s combo box", printPreviewWords.destination)
+		return fmt.Sprintf("the %s combo box", w.destination)
 	case jsCancel:
-		return fmt.Sprintf("the %s button", printPreviewWords.cancel)
+		return fmt.Sprintf("the %s button", w.cancel)
 	}
-	return fmt.Sprintf("the %s button", printPreviewWords.print)
+	return fmt.Sprintf("the %s button", w.print)
+}
+
+// printPreviewControlNames are the print preview jd's simulated controls'
+// names, in tab order ("Destination, Print, Cancel"), for a result.
+func printPreviewControlNames(jd *jsDialog) string {
+	w := printPreviewWords(jd)
+	var names []string
+	for _, c := range printPreviewControls(jd) {
+		switch c {
+		case printDestination:
+			names = append(names, w.destination)
+		case jsCancel:
+			names = append(names, w.cancel)
+		default:
+			names = append(names, w.print)
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 // closePrintPreview closes the print preview jd. Focus back in the page,
