@@ -1338,6 +1338,9 @@ type element struct {
 	nameFromContents bool
 	// nameFromLabelledBy is set when its name comes from aria-labelledby.
 	nameFromLabelledBy bool
+	// singleLine is set when aria-multiline is "false" (Blink's
+	// AXObject::IsMultiline): Chromium gives no IA2_STATE_MULTI_LINE.
+	singleLine bool
 	// nameFrom is where its name comes from (nameFrom): a labelled
 	// <optgroup> is one labelled by aria-label or aria-labelledby
 	// (VoiceOverLabelledOptGroup).
@@ -1430,7 +1433,7 @@ func elementOf(fe *FocusedElement) element {
 	return element{
 		ignored: fe.Ignored, inMenu: parentIsMenu(fe.Context), inMenuGroup: parentIsMenuGroup(fe.Context), inTreeGrid: fe.InTreeGrid || treeGridRowNVDA(deref(fe.Role), fe.Context), role: deref(fe.Role), chromeRole: fe.ChromeRole, name: deref(fe.Name), text: deref(fe.Text),
 		value: spokenValue(fe.Value, fe.ValueText, fe.Aria), description: deref(fe.Description), nvdaDialogText: fe.NVDADialogText,
-		valueText: hasValueText(fe.ValueText, fe.Aria), nameFrom: nameFrom(fe.NameSources), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby",
+		valueText: hasValueText(fe.ValueText, fe.Aria), nameFrom: nameFrom(fe.NameSources), nameFromLabelledBy: nameFrom(fe.NameSources) == "aria-labelledby", singleLine: fe.Aria["aria-multiline"] == "false",
 		state: fe.AXState, posInSet: derefInt(fe.PosInSet), setSize: derefInt(fe.SetSize),
 		nvdaPosInSet: fe.NVDAPosInSet, nvdaSetSize: fe.NVDASetSize, nvdaSelectedCells: fe.NVDASelectedCells,
 		lastTreeLevel: fe.LastTreeLevel, trackLevel: fe.TrackTreeLevel, caret: fe.Caret,
@@ -1458,7 +1461,7 @@ func descendantOf(ad *ActiveDescendant) element {
 	return element{
 		ignored: ad.Ignored, role: deref(ad.Role), chromeRole: ad.ChromeRole, name: deref(ad.Name), text: deref(ad.Text),
 		value: spokenValue(ad.Value, ad.ValueText, ad.Aria), description: deref(ad.Description),
-		valueText: hasValueText(ad.ValueText, ad.Aria), nameFrom: nameFrom(ad.NameSources), nameFromLabelledBy: nameFrom(ad.NameSources) == "aria-labelledby",
+		valueText: hasValueText(ad.ValueText, ad.Aria), nameFrom: nameFrom(ad.NameSources), nameFromLabelledBy: nameFrom(ad.NameSources) == "aria-labelledby", singleLine: ad.Aria["aria-multiline"] == "false",
 		state: ad.AXState, posInSet: derefInt(ad.PosInSet), setSize: derefInt(ad.SetSize),
 		nvdaPosInSet: ad.NVDAPosInSet, nvdaSetSize: ad.NVDASetSize, nvdaSelectedCells: ad.NVDASelectedCells,
 		lastTreeLevel: ad.LastTreeLevel, trackLevel: ad.TrackTreeLevel,

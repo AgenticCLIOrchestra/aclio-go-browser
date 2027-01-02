@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.468.2] - 2027-01-02
+
+### Fixed
+- NVDA: a focused rich text editor (a contenteditable) is now read with the fields of NVDA's editor objects, not those of the browse mode buffer. NVDA reads a focused editor through its compound text (`compoundDocuments.py` `CompoundTextInfo._getControlFieldForObject`, `ia2TextMozilla.py` `MozillaCompoundTextInfo`), whose fields differ from the buffer's (`gecko_ia2.py` `_normalizeControlField`). So a blind tester heard things in the editor that NVDA doesn't say.
+  - No list count: the editor's fields have `_childcount` and never `_childcontrolcount`, so a list says no "with N items" by line, in say all or moving by character (NVDA's `test_i7562`: "list  bullet  frogs", "bullet  birds", "out of list  after"), and braille shows "lst", not "lst2".
+  - No "clickable", no aria-current ("current page") and no placeholder inside the editor, in speech or braille: only the buffer adds them.
+  - A button that isn't editable in an editable parent (an address chip, NVDA #16631) has its name as its field's content; its text on the line is left as it is.
+  - Unchanged, and now covered by tests: a list item's level when a character or word move enters the next item ("list item  level 1  big", from NVDA's disabled `announce_list_item_when_moving_by_word_or_character` test; medium confidence), and the aria-description order of `test_ariaDescription_focusMode` ("link", "opens in a new tab", "to google's"), with a link's `title` left unsaid.
+  - Browse mode on the same page still reads the buffer's fields ("list with 2 items", "current page", "clickable"). VoiceOver is unchanged.
+- NVDA: Tab into a plain `<div contenteditable>` with no role now says "section", "multi line", "editable" and its first line, as NVDA's `test_i7562` and `test_ariaRoleDescription_*_contentEditable` expect. Before, it said the line alone. Chromium gives such an element IA2_ROLE_SECTION with IA2_STATE_EDITABLE and IA2_STATE_MULTI_LINE (`ax_platform_node_win.cc`: a non-atomic text field root), and NVDA drops EDITABLE only on an edit field or an object that can't be focused (`_processPositiveStates`). The editable containers inside an editor, which can't be focused, still have no role.
+- Code: the editor's speech, say all, table navigation and braille line build their buffer with `richVbuf`, which applies `editorFields` to the nodes inside the editor (`session/richedit.go`). `buildVbuf` and `childControlCount` are unchanged. In `preset/announce_nvda.go`, `roleOfNVDA` and `stateWordsNVDA` handle a focusable editable generic element (`genericEditorNVDA`).
+- Docs: the README's rich text editor paragraph and its **Roles** entry.
+- Tests: `TestE2ERichEditor` no longer expects "with 2 items" or braille "lst2". The new `TestE2ERichEditorNVDAFields` has NVDA's `test_i7562`, list item and aria-description cases, browse mode on the same page and VoiceOver's lines. The new unit test `TestEditorFields` checks `editorFields`, and `TestAnnounceNVDARoles` has a plain contenteditable.
+
 ## [0.468.1] - 2027-01-02
 
 ### Fixed
@@ -6746,6 +6760,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.468.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.1...v0.468.2
 [0.468.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.0...v0.468.1
 [0.468.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.467.0...v0.468.0
 [0.467.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.466.0...v0.467.0
