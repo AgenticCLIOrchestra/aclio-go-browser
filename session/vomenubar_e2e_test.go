@@ -74,11 +74,10 @@ func TestE2EVoiceOverMenuBar(t *testing.T) {
 	typed("typing op", []string{"Open File…", "Command-O", "menu item"}, "op")
 	typed("typing reo: Reopen Closed Tab is dimmed", nil, "reo")
 	step("ArrowDown skips the dimmed Reopen Closed Tab", []string{"Open Location…", "Command-L", "menu item"}, "ArrowDown")
-	// Edit, with no field focused and nothing selected: Undo, Redo, Cut,
-	// Copy, Paste, Paste and Match Style and Delete are dimmed.
-	step("ArrowRight opens Edit", []string{"Edit", "menu bar item", "Select All", "Command-A", "menu item"}, "ArrowRight")
-	step("ArrowUp wraps past the dimmed editing items", []string{"Speech", "menu item", "submenu"}, "ArrowUp")
-	step("ArrowDown", []string{"Select All", "Command-A", "menu item"}, "ArrowDown")
+	// Edit: every item is enabled, as Chrome leaves them with the page focused.
+	step("ArrowRight opens Edit", []string{"Edit", "menu bar item", "Undo", "Command-Z", "menu item"}, "ArrowRight")
+	step("ArrowUp wraps to the last item", []string{"Speech", "menu item", "submenu"}, "ArrowUp")
+	step("ArrowDown wraps to Undo", []string{"Undo", "Command-Z", "menu item"}, "ArrowDown")
 	typed("typing f", []string{"Find", "menu item", "submenu"}, "f")
 	step("ArrowRight opens Find's submenu", []string{"Search the Web…", "Option-Command-F", "menu item"}, "ArrowRight")
 	step("ArrowLeft closes it", []string{"Find", "menu item", "submenu"}, "ArrowLeft")
@@ -202,9 +201,8 @@ func TestE2EVoiceOverMenuBar(t *testing.T) {
 	// The Edit menu on a field: Select All, Copy, Paste and Undo run
 	// Chrome's selectAll:, copy:, paste: and undo: on it, as Command+A, C, V
 	// and Z do; focus stays in the field, and VoiceOver echoes the change as
-	// after the keys (Copy changes nothing: no echo). Undo and Redo are
-	// enabled in the field, Cut, Copy and Delete with text selected there,
-	// Paste with text on the clipboard.
+	// after the keys (Copy changes nothing: no echo). All the Edit items are
+	// enabled, as in Chrome, whatever the focus, selection or clipboard.
 	e := openAnnouncing(t, srv, "/edit")
 	browseStep(t, e, nvdaMode(action.NVDAModeFocus), press("Tab"))
 	field := func() string {
@@ -254,13 +252,9 @@ func TestE2EVoiceOverMenuBar(t *testing.T) {
 	caretAtEnd()
 	edit("Paste", "p", []string{"apple pie"}, "true|apple pieapple pie|", `which inserted "apple pie" from the clipboard into the field; focus went back to it.`)
 	edit("Undo", "", []string{"(lower pitch)", "apple pie"}, "true|apple pie|", `which undid the field's last edit: the field holds "apple pie" now`)
-	// With the caret collapsed, Cut, Copy and Delete are dimmed: typing "c"
-	// lands on nothing.
-	browseStep(t, e, press("VO+M"), typeKeys("e"), press("ArrowDown"))
-	if _, vo, results := browseStep(t, e, typeKeys("c")); len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no enabled item starts with") {
-		t.Errorf("typing c with no selection: VoiceOver %q, results %q", vo, results)
-	}
-	browseStep(t, e, press("Escape"), press("Escape"))
+	// With the caret collapsed, Delete is enabled as in Chrome: typing "d"
+	// selects it, and choosing it changes nothing.
+	edit("Delete", "d", []string{}, "true|apple pie|", "but nothing was deleted, so nothing changed")
 	// A page cancelling the paste event: nothing goes in, and the result says so.
 	browseStep(t, e, js(`document.querySelector('input').addEventListener('paste', (ev) => ev.preventDefault())`))
 	edit("Paste", "p", []string{}, "true|apple pie|", "the page cancelled the paste event, so nothing was inserted")

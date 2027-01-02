@@ -634,8 +634,8 @@ Closed Tab, Open Location…, Close Tab, Print…, Find…, Find Next, Find Prev
 Reload This Page, Home, Back, Forward, Select Next Tab and Select Previous
 Tab work as their keys do, and so do the Edit menu's Undo, Redo, Cut, Copy,
 Paste, Paste and Match Style, Delete and Select All on the focused field
-(dimmed when they don't apply: Cut, Copy and Delete with nothing selected,
-Undo, Redo and the pastes outside a field), VoiceOver echoing the change; the
+(all enabled, as in Chrome, whatever the focus, selection or clipboard; with
+nothing to act on the result says nothing changed), VoiceOver echoing the change; the
 other items say they aren't simulated. NVDA
 and the page get none of the keys while the menu bar is open. VO+M pressed
 again right away (VO+M+M) goes to the status menus, which leave the browser.

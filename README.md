@@ -3762,9 +3762,9 @@ From Apple's VoiceOver guide (navigation and general commands):
   as the context menu's are said, with its key equivalent as VoiceOver reads it and "submenu" for an item that opens
   one ("New Tab", "Command-T", "menu item"; "Find", "menu item", "submenu"). ArrowUp / ArrowDown move through the
   enabled items, wrapping (Back and Forward with no page to go to, Reopen Closed Tab with no closed tab and Stop are
-  dimmed and skipped, and so are the Edit items whose command doesn't apply as the menu opens: Cut and Delete with no
-  text selected in an editable field, Copy with no text selected, Undo and Redo outside an editable field, Paste and
-  Paste and Match Style outside one or with the clipboard empty); letters typed close together, or in one `type` action, select the first enabled item starting
+  dimmed and skipped; the Edit items are all enabled, as Chrome leaves them with the page focused, so the menu opens on
+  Undo, and a command with nothing to act on says nothing changed); letters
+  typed close together, or in one `type` action, select the first enabled item starting
   with them; ArrowRight, Return, Space or VO+Space on an item with a submenu opens it (Edit's Find, Spelling and
   Grammar, Substitutions, Transformations, Speech; View's Developer), ArrowLeft or Escape closes it; ArrowRight /
   ArrowLeft on another item open the next / previous menu, saying its title and first item. Escape closes a menu,

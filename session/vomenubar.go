@@ -47,11 +47,12 @@ import (
 // key equivalent as VoiceOver reads it ("Command-T", voKeyEquivalent), "menu
 // item", and "submenu" for an item that opens one. Arrow keys skip the
 // dimmed items (Back and Forward with no page to go to, Reopen Closed Tab
-// with no closed tab, Stop with no load, and the Edit items whose command
-// doesn't apply as the menu opens: Cut and Delete with no text selected in
-// an editable field, Copy with no text selected, Undo and Redo outside an
-// editable field, Paste and Paste and Match Style outside one or with the
-// clipboard empty) as the context menu's do, and wrap.
+// with no closed tab, Stop with no load) as the context menu's do, and wrap.
+// The Edit menu's items are all enabled, as Chrome leaves them with the page
+// focused (RenderWidgetHostViewCocoa validateUserInterfaceItem: and
+// RenderWidgetHostViewMacEditCommandHelper::IsMenuItemEnabled mark them
+// enabled whatever the focus, selection or clipboard), so a command with
+// nothing to act on reports that nothing changed.
 // Going right or left with a menu open opens the next or previous menu,
 // saying its title and its first item; ArrowRight, Return or VO-Space on an
 // item with a submenu opens the submenu, ArrowLeft or Escape closes it.
@@ -91,9 +92,9 @@ func macCmd(title, keyEq string, cmd browserCommand, needs chromeMenuNeeds) chro
 
 // macEdit is an Edit menu item that runs one of Chrome's editing commands on
 // the page's focus (act, as the context menu's items do: runMenuEdit),
-// enabled as needs has it.
-func macEdit(title, keyEq string, act chromeMenuAction, needs chromeMenuNeeds) chromeMenuItem {
-	return chromeMenuItem{mac: title, macKey: keyEq, act: act, needs: needs}
+// always enabled.
+func macEdit(title, keyEq string, act chromeMenuAction) chromeMenuItem {
+	return chromeMenuItem{mac: title, macKey: keyEq, act: act}
 }
 
 // macSub is an item opening a submenu: its items, none for a submenu that
@@ -164,14 +165,14 @@ func macMenuBarItems(closed []string) []chromeMenuItem {
 			macCmd("Print…", "⌘P", cmdPrint, needsNothing),
 		),
 		macSub("Edit", "",
-			macEdit("Undo", "⌘Z", ctxUndo, needsEditable),
-			macEdit("Redo", "⇧⌘Z", ctxRedo, needsEditable),
-			macEdit("Cut", "⌘X", ctxCut, needsEditSelection),
-			macEdit("Copy", "⌘C", ctxCopy, needsSelection),
-			macEdit("Paste", "⌘V", ctxPaste, needsEditClipboard),
-			macEdit("Paste and Match Style", "⇧⌘V", ctxPastePlain, needsEditClipboard),
-			macEdit("Delete", "", ctxDelete, needsEditSelection),
-			macEdit("Select All", "⌘A", ctxSelectAll, needsNothing),
+			macEdit("Undo", "⌘Z", ctxUndo),
+			macEdit("Redo", "⇧⌘Z", ctxRedo),
+			macEdit("Cut", "⌘X", ctxCut),
+			macEdit("Copy", "⌘C", ctxCopy),
+			macEdit("Paste", "⌘V", ctxPaste),
+			macEdit("Paste and Match Style", "⇧⌘V", ctxPastePlain),
+			macEdit("Delete", "", ctxDelete),
+			macEdit("Select All", "⌘A", ctxSelectAll),
 			macSub("Find", "",
 				macItem("Search the Web…", "⌥⌘F", "focus its address bar to search the web"),
 				macCmd("Find…", "⌘F", cmdFind, needsNothing),
@@ -293,16 +294,12 @@ func voKeyEquivalent(s string) string {
 }
 
 // macMenuBar is what the menu bar's menus share (chromeMenu.menuBar): the
-// tab's history and closed tabs as the bar opened, and the page's focus as
-// a menu opened (whether it is an editable field, whether text is selected,
-// in it or in the page) and the clipboard (text on it), which enable its
-// items, and whether no key came since VO-M opened it (a second VO-M is
-// VO-M-M).
+// tab's history and closed tabs as the bar opened, and whether no key came
+// since VO-M opened it (a second VO-M is VO-M-M).
 type macMenuBar struct {
-	back, forward                 bool
-	closed                        []string
-	editable, selected, clipboard bool
-	fresh                         bool
+	back, forward bool
+	closed        []string
+	fresh         bool
 	// page is the tab the bar opened over: the bar belongs to Chrome's window,
 	// so a change of the page's address doesn't close it, only another tab.
 	page playwright.Page
@@ -321,14 +318,6 @@ func newMacMenu(bar *macMenuBar, kind chromeMenuKind, items []chromeMenuItem, pa
 			m.enabled[i] = bar.forward
 		case needsClosedTab:
 			m.enabled[i] = len(bar.closed) > 0
-		case needsSelection:
-			m.enabled[i] = bar.selected
-		case needsEditable:
-			m.enabled[i] = bar.editable
-		case needsEditSelection:
-			m.enabled[i] = bar.editable && bar.selected
-		case needsEditClipboard:
-			m.enabled[i] = bar.editable && bar.clipboard
 		case needsNever:
 		default:
 			m.enabled[i] = true
@@ -342,36 +331,6 @@ func newMacMenu(bar *macMenuBar, kind chromeMenuKind, items []chromeMenuItem, pa
 	}
 	return m
 }
-
-// macEditState is whether the page's focus is an editable field, and
-// whether text is selected (in the field, or in the page outside one), as
-// Chrome validates its Edit menu's items, with a's lock held.
-func macEditState(a *announcer) (editable, selected bool) {
-	if a == nil || a.cdp == nil {
-		return false, false
-	}
-	var st struct {
-		Editable bool `json:"editable"`
-		Selected bool `json:"selected"`
-	}
-	if err := callOnFocus(a, macEditStateJS, &st); err != nil {
-		return false, false
-	}
-	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
-	return st.Editable, st.Selected
-}
-
-// macEditStateJS is macEditState's, for this, the focused element (the body
-// with none).
-const macEditStateJS = `function () {
-  const t = (` + contextMenuKindJS + `)(this, false);
-  let selected = t.selected;
-  if (!selected && t.kind !== 'editable') {
-    const s = getSelection();
-    selected = !!(s && !s.isCollapsed && s.toString().trim());
-  }
-  return { editable: t.kind === 'editable', selected };
-}`
 
 // voMenuBarItemSpeech is what VoiceOver says of the bar's selected menu.
 func voMenuBarItemSpeech(bar *chromeMenu) []string {
@@ -457,8 +416,6 @@ func voMenuBarKey(b *Browser, a *announcer, unlock func(), m *chromeMenu, key st
 			back, forward = index > 0, index < count-1
 		}
 		m.menuBar.back, m.menuBar.forward, m.menuBar.closed = back, forward, b.closedTabs
-		m.menuBar.editable, m.menuBar.selected = macEditState(a)
-		m.menuBar.clipboard = a.nvda != nil && a.nvda.clipboard != ""
 		items := it.subItems
 		if it.mac == "History" {
 			items = macMenuBarItems(b.closedTabs)[bar.sel].subItems // its recently closed tabs as they are now

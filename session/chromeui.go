@@ -319,11 +319,6 @@ const (
 	needsClipboard                 // text on the clipboard
 	needsClosedTab                 // a tab closed in the session (the Mac's menu bar)
 	needsNever                     // never enabled here (a menu header; Stop with no load)
-	// The Mac menu bar's Edit menu (vomenubar.go), as Chrome validates its
-	// items (RenderWidgetHostViewCocoa's validateUserInterfaceItem:).
-	needsEditable      // focus in an editable field
-	needsEditSelection // text selected in the focused editable field
-	needsEditClipboard // focus in an editable field and text on the clipboard
 )
 
 // chromeMenuItem is one of the context menu's items: its label on Windows

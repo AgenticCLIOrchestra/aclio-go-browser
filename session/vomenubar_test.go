@@ -114,37 +114,16 @@ func TestVoiceOverMenuBarItems(t *testing.T) {
 			t.Errorf("Edit > %s: key %q, act %v, cmd %v, what %q; want %q, %v", c.item, it.macKey, it.act, it.cmd, it.what, c.key, c.act)
 		}
 	}
-	// Each is enabled only when its command applies: a selection for Cut,
-	// Copy and Delete (Cut and Delete in a field), a field for Undo and Redo,
-	// a field and text on the clipboard for the pastes; Select All always.
-	enabled := func(bar *macMenuBar) []string {
-		m := newMacMenu(bar, ctxMenuBarMenu, edit, nil, "")
-		var on []string
-		for i, it := range m.items[:8] {
-			if m.enabled[i] {
-				on = append(on, it.mac)
-			}
-		}
-		return on
-	}
-	for _, c := range []struct {
-		name string
-		bar  macMenuBar
-		want []string
-	}{
-		{"the page, nothing selected", macMenuBar{clipboard: true}, []string{"Select All"}},
-		{"the page's selection", macMenuBar{selected: true, clipboard: true}, []string{"Copy", "Select All"}},
-		{"a field, empty clipboard", macMenuBar{editable: true}, []string{"Undo", "Redo", "Select All"}},
-		{"a field, text on the clipboard", macMenuBar{editable: true, clipboard: true}, []string{"Undo", "Redo", "Paste", "Paste and Match Style", "Select All"}},
-		{"a field's selection", macMenuBar{editable: true, selected: true}, []string{"Undo", "Redo", "Cut", "Copy", "Delete", "Select All"}},
-	} {
-		if got := enabled(&c.bar); !slices.Equal(got, c.want) {
-			t.Errorf("%s: enabled %q, want %q", c.name, got, c.want)
+	// All eight are enabled whatever the focus, selection or clipboard, as
+	// Chrome leaves them with the page focused; the menu opens on Undo.
+	m = newMacMenu(&macMenuBar{}, ctxMenuBarMenu, edit, nil, "")
+	for i, it := range m.items[:8] {
+		if !m.enabled[i] {
+			t.Errorf("Edit > %s is dimmed", it.mac)
 		}
 	}
-	// With nothing to undo or select, the menu opens on Select All.
-	if m := newMacMenu(&macMenuBar{}, ctxMenuBarMenu, edit, nil, ""); m.items[m.sel].mac != "Select All" {
-		t.Errorf("Edit on the page opens on %q", m.items[m.sel].mac)
+	if m.items[m.sel].mac != "Undo" {
+		t.Errorf("Edit opens on %q", m.items[m.sel].mac)
 	}
 }
 
@@ -160,7 +139,7 @@ func TestVoiceOverMenuBarSpeech(t *testing.T) {
 		}
 	}
 	edit := macMenuBarItems(nil)[3]
-	m := newMacMenu(&macMenuBar{editable: true}, ctxMenuBarMenu, edit.subItems, nil, "")
+	m := newMacMenu(&macMenuBar{}, ctxMenuBarMenu, edit.subItems, nil, "")
 	if got, want := voChromeMenuItemSpeech(m), []string{"Undo", "Command-Z", "menu item"}; !slices.Equal(got, want) {
 		t.Errorf("Undo: %q, want %q", got, want)
 	}
