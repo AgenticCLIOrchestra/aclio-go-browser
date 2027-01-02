@@ -16,6 +16,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/session"
 	"github.com/agenticcliorchestra/aclio-go/claude"
 	"github.com/agenticcliorchestra/aclio-go/codex"
+	"github.com/agenticcliorchestra/aclio-go/opencode"
 )
 
 // DefaultMaxTurns is the turn limit when Request.MaxTurns is 0.
@@ -45,8 +46,8 @@ type Request struct {
 	// Agent configures the agent's CLI calls: Provider (required), Model,
 	// Name, Stream, LogWriter and provider extras. Dir, Prompt, JSONSchema,
 	// ResumeID and the agent's tools are set by this package. Debug dumps go
-	// to {WorkingDir}/debug unless ClaudeOpts.TempDir / CodexOpts.TempDir is
-	// set.
+	// to {WorkingDir}/debug unless ClaudeOpts.TempDir / CodexOpts.TempDir /
+	// OpencodeOpts.TempDir is set.
 	Agent aclio.Request
 	// InitialPrompt and SubsequentPrompt are the agent's prompt templates.
 	// nil means agent.DefaultInitialPrompt / agent.DefaultSubsequentPrompt.
@@ -289,7 +290,7 @@ func checkRequest(req Request) (preset.Preset, error) {
 		errs = append(errs, errors.New("Task is required"))
 	}
 	switch req.Agent.Provider {
-	case aclio.Claude, aclio.Codex:
+	case aclio.Claude, aclio.Codex, aclio.Opencode:
 	default:
 		errs = append(errs, fmt.Errorf("Agent.Provider %q is not a known provider", req.Agent.Provider))
 	}
@@ -421,6 +422,8 @@ func debugDir(r aclio.Request) string {
 		return r.ClaudeOpts.TempDir
 	case r.Provider == aclio.Codex && r.CodexOpts != nil:
 		return r.CodexOpts.TempDir
+	case r.Provider == aclio.Opencode && r.OpencodeOpts != nil:
+		return r.OpencodeOpts.TempDir
 	}
 	return ""
 }
@@ -471,6 +474,15 @@ func agentRequest(r aclio.Request, agentDir, debugDir string) aclio.Request {
 			c.TempDir = debugDir
 		}
 		r.CodexOpts = &c
+	case aclio.Opencode:
+		o := opencode.RunOpts{}
+		if r.OpencodeOpts != nil {
+			o = *r.OpencodeOpts
+		}
+		if o.TempDir == "" {
+			o.TempDir = debugDir
+		}
+		r.OpencodeOpts = &o
 	}
 	return r
 }

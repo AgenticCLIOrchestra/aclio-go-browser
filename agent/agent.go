@@ -17,8 +17,9 @@
 //
 // The agent gets no direct access to anything but its own working directory:
 // Claude is allowed only the Read and Grep tools, limited to that directory,
-// and Codex runs in a read-only sandbox. Whatever else it does goes through the actions
-// its preset allows.
+// Codex runs in a read-only sandbox, and opencode gets only its read and grep
+// tools, inside that directory (see LockDownOpencode). Whatever else it does
+// goes through the actions its preset allows.
 package agent
 
 import (
@@ -37,6 +38,7 @@ import (
 	"github.com/agenticcliorchestra/aclio-go/claude"
 	"github.com/agenticcliorchestra/aclio-go/codex"
 	"github.com/agenticcliorchestra/aclio-go/jsonschema"
+	"github.com/agenticcliorchestra/aclio-go/opencode"
 )
 
 // DefaultInitialPrompt is our template for the first turn. It uses every
@@ -76,6 +78,10 @@ const (
 // its working directory, where each turn's snapshot files are. Grep lets it
 // find the part of a large DOM it needs before reading around it.
 var claudeTools = []string{"Read(./**)", "Grep(./**)"}
+
+// OpencodeTools are the only opencode tools the agent gets: read and grep,
+// the same as Claude's, kept inside its working directory.
+var OpencodeTools = []string{"read", "grep"}
 
 // Response is what the agent answers each turn with.
 type Response struct {
@@ -127,7 +133,7 @@ type SubsequentRequest struct {
 	// session's running totals, the earlier turns included; with
 	// ResumeTotals, this turn's Result reports its own. nil: the Result is
 	// as Claude reports it. Ignored with Session (it reports each turn's own
-	// already) and by Codex.
+	// already) and by Codex and opencode.
 	ResumeTotals *aclio.Totals
 	// Performed is the outcome of the last batch of actions.
 	Performed []action.Performed
@@ -197,9 +203,10 @@ func RenderSubsequent(req SubsequentRequest) (string, error) {
 // ResponseSchema returns the JSON schema of a Response under p, in dialect
 // (aclio.SchemaDialect gives a provider's): the actions it may contain are
 // p's (see preset.Schema). In jsonschema.DialectClaude only taskComplete is
-// required. In jsonschema.DialectOpenAIStrict (Codex) every property is
-// required, actions and answer being nullable instead, and the schema is
-// checked with jsonschema.CheckStrict.
+// required (opencode takes this dialect too). In
+// jsonschema.DialectOpenAIStrict (Codex) every property is required, actions
+// and answer being nullable instead, and the schema is checked with
+// jsonschema.CheckStrict.
 func ResponseSchema(p preset.Preset, dialect jsonschema.Dialect) (map[string]any, error) {
 	item, err := preset.Schema(p, dialect)
 	if err != nil {
@@ -297,8 +304,9 @@ func send(s *aclio.Session, text string) (Turn, error) {
 // server (none of the caller's, and strict, so none of the user's or the
 // project's either); Codex runs in a read-only sandbox, with no MCP server
 // (none of the caller's, and the user's config.toml isn't loaded, so none of
-// the user's either). Every other provider
-// extra is kept. The caller's ClaudeOpts / CodexOpts are copied, never
+// the user's either); opencode gets read and grep in its working directory,
+// with no MCP server (see LockDownOpencode). Every other provider extra is
+// kept. The caller's ClaudeOpts / CodexOpts / OpencodeOpts are copied, never
 // modified.
 func lockDown(base aclio.Request) (aclio.Request, error) {
 	if err := checkDir(base.Dir); err != nil {
@@ -335,6 +343,8 @@ func lockDown(base aclio.Request) (aclio.Request, error) {
 		c.MCPServers = nil
 		base.CodexOpts = &c
 		base.MCPServers, base.StrictMCPConfig = nil, nil
+	case aclio.Opencode:
+		return LockDownOpencode(base, OpencodeTools, nil)
 	default:
 		return aclio.Request{}, fmt.Errorf("agent: unknown provider %q", base.Provider)
 	}
@@ -363,6 +373,92 @@ func CheckCodexConfig(config map[string]string) error {
 		}
 	}
 	return nil
+}
+
+// allowedOpencodeConfigKeys are the OpencodeOpts.Config keys a run may set:
+// provider, credential and conversation settings. Anything else is refused,
+// since most of opencode's other keys (agents, mcp, plugins, skills,
+// commands, references, instructions, websearch, experimental, ...) give the
+// agent a tool or change its rules, and the agent's tools are fixed.
+var allowedOpencodeConfigKeys = []string{"providers", "identities", "compaction", "tool_output", "timezone", "username"}
+
+// CheckOpencodeConfig reports an error for an OpencodeOpts.Config key that
+// isn't in the allow-list (see allowedOpencodeConfigKeys). The error names
+// the key, never its value.
+func CheckOpencodeConfig(config map[string]any) error {
+	for _, key := range slices.Sorted(maps.Keys(config)) {
+		if !slices.Contains(allowedOpencodeConfigKeys, key) {
+			return fmt.Errorf("agent: OpencodeOpts.Config key %q isn't allowed: only %s may be given, so the agent's tools stay fixed", key, strings.Join(allowedOpencodeConfigKeys, ", "))
+		}
+	}
+	return nil
+}
+
+// LockDownOpencode returns base (an opencode request) with the agent's tools
+// fixed to tools: permission actions such as read, grep or an MCP tool's
+// <server>_<tool>. mcp, when not nil, is the run's "mcp" configuration (its
+// servers and timeouts); its servers are the only ones allowed. The tools are
+// fixed twice over, in the configuration opencode gets
+// (OpencodeOpts.Config):
+//
+//   - permissions deny every action but tools, so opencode offers the model
+//     no other tool;
+//   - policies deny every tool check but tools, and every MCP server but
+//     mcp's, and every skill. A policy outranks an agent's own rules and
+//     saved approvals, so no agent (OpencodeOpts.Agent) gets more, and it
+//     blocks access outside the working directory (external_directory).
+//
+// Sharing is disabled, since the agent's prompts carry the pages it sees.
+// The user's global configuration (IgnoreUserConfig) and any project's
+// (OPENCODE_DISABLE_PROJECT_CONFIG=1, with no OPENCODE_CONFIG file) aren't
+// loaded, so their servers, agents and rules don't apply; only the system
+// and managed configuration, whose policies can only narrow this further.
+// Permission requests are rejected (Auto off). OpencodeOpts.Config may only
+// hold the keys CheckOpencodeConfig allows; the request's and
+// OpencodeOpts' MCP servers are dropped. Every other extra is kept, and the
+// caller's OpencodeOpts and Env are copied, never modified.
+func LockDownOpencode(base aclio.Request, tools []string, mcp map[string]any) (aclio.Request, error) {
+	if err := checkDir(base.Dir); err != nil {
+		return aclio.Request{}, err
+	}
+	o := opencode.RunOpts{}
+	if base.OpencodeOpts != nil {
+		o = *base.OpencodeOpts
+	}
+	if err := CheckOpencodeConfig(o.Config); err != nil {
+		return aclio.Request{}, err
+	}
+	cfg := maps.Clone(o.Config)
+	if cfg == nil {
+		cfg = map[string]any{}
+	}
+	permissions := []map[string]string{{"action": "*", "resource": "*", "effect": "deny"}}
+	policies := []map[string]string{{"action": "tool.use", "resource": "*", "effect": "deny"}}
+	for _, tool := range tools {
+		permissions = append(permissions, map[string]string{"action": tool, "resource": "*", "effect": "allow"})
+		policies = append(policies, map[string]string{"action": "tool.use", "resource": tool + ":*", "effect": "allow"})
+	}
+	policies = append(policies,
+		map[string]string{"action": "mcp.use", "resource": "*", "effect": "deny"},
+		map[string]string{"action": "skill.use", "resource": "*", "effect": "deny"})
+	if mcp != nil {
+		servers, _ := mcp["servers"].(map[string]any)
+		for _, name := range slices.Sorted(maps.Keys(servers)) {
+			policies = append(policies, map[string]string{"action": "mcp.use", "resource": name, "effect": "allow"})
+		}
+		cfg["mcp"] = mcp
+	}
+	cfg["permissions"] = permissions
+	cfg["policies"] = policies
+	cfg["share"] = "disabled"
+	o.Config = cfg
+	o.MCPServers = nil
+	o.IgnoreUserConfig = true
+	o.Auto = false
+	base.OpencodeOpts = &o
+	base.MCPServers, base.StrictMCPConfig = nil, nil
+	base.Env = append(slices.Clone(base.Env), "OPENCODE_DISABLE_PROJECT_CONFIG=1", "OPENCODE_CONFIG=")
+	return base, nil
 }
 
 func checkDir(dir string) error {
