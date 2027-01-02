@@ -107,7 +107,8 @@ below), VoiceOver differs as described there: a grouping behavior other than
 Standard never stops on a group, going straight to its items (Bookend saying
 "list" / "end of list" as it enters and leaves one, Announce "list" / "out of
 list", Ignore nothing), a table still needing VO+Shift+ArrowDown; cursor
-wrapping goes from the last item to the first; a skipped redundant label
+wrapping goes from the last item to the first, "(sound: wrap)" before the item
+it lands on; a skipped redundant label
 leaves a control's name out of VoiceOver's speech (NVDA still says it); the
 mouse pointer may follow the VoiceOver cursor or a hover move it; fast
 searching makes Meta+letter VoiceOver's. These are VoiceOver's alone, its
@@ -403,7 +404,8 @@ or the rotor's Headings, finding none says "Heading not found" in its place
 when the cursor isn't on a heading; VO+Command+H and Quick Nav's H on the last
 heading say "Last heading" and the heading), "(sound: boundary)" when its cursor can't move
 past an edge (the page's first or last item, a text field's first or last
-line, a table's edge), "(sound: interact)" / "(sound: stop interacting)" before
+line, a table's edge), "(sound: wrap)" in its place as the cursor wraps round
+with cursor wrapping on, "(sound: interact)" / "(sound: stop interacting)" before
 what VO+Shift+ArrowDown / VO+Shift+ArrowUp say, "(sound: alert)" just before
 what an assertive live region says (role="alert" or aria-live="assertive"; a
 polite one gets none, so the sound tells you the page raised an alert).

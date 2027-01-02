@@ -78,7 +78,14 @@ import (
 //     item.
 //   - Allow cursor wrapping: VO-Right / VO-Left (and with Shift) on the last
 //     / first item go to the first / last one, not the boundary sound.
-//     With Grouping items, VO-Down / VO-Up wrap too.
+//     With Grouping items, VO-Down / VO-Up wrap too, as do Chrome's
+//     window's items (vowindow.go). Each wrap plays the wrap sound
+//     (voSoundWrap, voWrapCue) before the item landed on, or before "end
+//     of list" / "end of table": Apple's Getting Started guide, "You hear
+//     cues when you wrap to the next line, or wrap from top to bottom or
+//     from bottom to top"; AppleVis, "a nice wrapping sound effect as it
+//     wraps" (medium confidence with Chrome, low on its sound). "Mute sound
+//     effects" silences it.
 //   - Skip redundant labels: a control whose name VoiceOver has just said
 //     (its label's text, read by the cursor) is said without it
 //     (voSkipRedundant, voSkipRedundantSaid).
@@ -454,6 +461,15 @@ func voWrapTo(a *announcer, n int, forward bool) int {
 		return 0
 	}
 	return n - 1
+}
+
+// voWrapCue plays VoiceOver's wrap sound (voSoundWrap) as its cursor wraps
+// round (voWrapTo), before the item it lands on is said, and returns the
+// words for a result, "it wrapped around (…)": "Mute sound effects"
+// silences the sound as it does the others (muteVoiceOverSounds).
+func voWrapCue(a *announcer) string {
+	sayVO(a, voSoundWrap)
+	return voSoundPhrase(a, "cursor wrapping is on; VoiceOver plays its wrap sound before the item", "cursor wrapping is on; sound effects are muted, so VoiceOver plays no wrap sound")
 }
 
 // voPointerFollow moves the real mouse pointer to item n of t, as

@@ -144,3 +144,42 @@ func slicesContain(s []string, v string) bool {
 	}
 	return false
 }
+
+// Allow cursor wrapping in Chrome's window (voWindowStep): VO-Right on its
+// last item, the web area, goes round to the first, the tab strip, and
+// VO-Left back, each with the wrap sound before the item and no boundary
+// sound; "Mute sound effects" silences it. NVDA hears none of it.
+func TestE2EVoiceOverChromeWindowWrapping(t *testing.T) {
+	e2e(t)
+	srv := voServer(t)
+	for _, muted := range []bool{false, true} {
+		b := openAnnouncing(t, srv, "/")
+		SetVoiceOverCursorWrapping(b, true)
+		SetVoiceOverMuteSounds(b, muted)
+		browseStep(t, b, press("VO+Shift+ArrowUp"))
+		for _, c := range []struct{ key, first string }{
+			{"VO+ArrowRight", "tab group"}, // web area → tab strip
+			{"VO+ArrowLeft", "Shop"},       // tab strip → web area
+		} {
+			nvda, vo, results := browseStep(t, b, press(c.key))
+			if len(nvda) != 0 {
+				t.Errorf("muted %v, %s: NVDA %q, want nothing (a VO key)", muted, c.key, nvda)
+			}
+			want := c.first
+			if !muted {
+				if len(vo) == 0 || vo[0] != voSoundWrap {
+					t.Errorf("muted %v, %s: VoiceOver %q, want %q first", muted, c.key, vo, voSoundWrap)
+				} else {
+					vo = vo[1:]
+				}
+			}
+			if len(vo) == 0 || vo[0] != want || slicesContain(vo, voSoundWrap) || slicesContain(vo, voSoundBoundary) {
+				t.Errorf("muted %v, %s: VoiceOver %q, want %q after the wrap (and no other sound)", muted, c.key, vo, want)
+			}
+			r := strings.Join(results, " ")
+			if !strings.Contains(r, "wrapped around") || strings.Contains(r, "plays its wrap sound") == muted {
+				t.Errorf("muted %v, %s: results %q, want the wrap and the sound worded", muted, c.key, results)
+			}
+		}
+	}
+}
