@@ -2702,12 +2702,9 @@ func attachAnnouncer(a *announcer, p playwright.Page) error {
 			// Input help catches keys alone: in the mode under it, with
 			// the same sleep-load handling.
 			loadedAsleep = st.sleepLoads[p]
-			if inInputHelpMode(st, func() { docFirstFocus(a, st) }) {
-				if loadedAsleep {
-					back = false
-				}
-			} else {
-				loadedAsleep = false // input help from review mode: as before
+			inInputHelpMode(st, func() { docFirstFocus(a, st) })
+			if loadedAsleep {
+				back = false
 			}
 		}
 	}

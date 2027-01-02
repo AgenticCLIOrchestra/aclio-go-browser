@@ -357,7 +357,7 @@ func inputHelpCharacter(k key) string {
 }
 
 // inInputHelpMode runs f in the mode under input help, when st is in input
-// help from focus, browse or native selection mode, and reports whether it
+// help from focus, browse, native selection or review mode, and reports whether it
 // did. It then turns input help back on, over the mode f left NVDA in. This
 // is how input help handles a focus change or a page load that the page
 // makes: NVDA's input help catches only key presses (inputCore's
@@ -389,5 +389,5 @@ func inInputHelpMode(st *nvdaState, f func()) bool {
 		st.mode = action.NVDAModeInputHelp
 		return true
 	}
-	return false // from another mode, handled as before
+	return false // not in input help
 }
