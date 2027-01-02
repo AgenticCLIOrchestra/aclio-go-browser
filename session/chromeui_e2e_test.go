@@ -32,6 +32,8 @@ func chromeUIServer(t *testing.T) *httptest.Server {
 			fmt.Fprint(w, `<!doctype html><title>Field</title><input value="x" aria-label="Name"><p>banana</p><p>banana split</p>`)
 		case "/edit":
 			fmt.Fprint(w, `<!doctype html><title>Edit</title><p>Intro</p><input aria-label="Name" value="apple pie">`)
+		case "/edit2":
+			fmt.Fprint(w, `<!doctype html><title>Edit2</title><input id="a" aria-label="First"><input id="b" aria-label="Second">`)
 		case "/menu":
 			fmt.Fprint(w, `<!doctype html><title>Menus</title>
 <p>Intro</p>
@@ -366,6 +368,28 @@ func TestE2EChromeContextMenu(t *testing.T) {
 	_, _, results = browseStep(t, e, press("t"))
 	if got := field(); got != "apple pie|apple pie" || len(results) != 1 || !strings.Contains(results[0], "the page cancelled the cut event") {
 		t.Errorf("Cut, cancelled: the field holds %q, results %q", got, results)
+	}
+	// A page that cancels the cut, writes its own data and clears the field:
+	// the recorded clipboard holds the page's data.
+	browseStep(t, e, js(`const f = document.querySelector('input'); f.addEventListener('cut', (ev) => { ev.clipboardData.setData('text/plain', 'OWN'); f.value = ''; })`))
+	browseStep(t, e, press("Shift+F10"))
+	_, _, results = browseStep(t, e, press("t"))
+	if got := field(); !strings.HasPrefix(got, "|") || e.nvda.clipboard != "OWN" || len(results) != 1 || !strings.Contains(results[0], "the page cancelled the cut event") || !strings.Contains(results[0], `the field holds "" now`) {
+		t.Errorf("Cut, cancelled and rewritten: the field holds %q, clipboard %q, results %q", got, e.nvda.clipboard, results)
+	}
+
+	// Undo chosen in another field than the one that was edited acts on the
+	// edited one: focus moves to it.
+	two := openAnnouncing(t, srv, "/edit2")
+	browseStep(t, two, nvdaMode(action.NVDAModeFocus), press("Tab"), press("x"), press("y"), press("Tab"))
+	browseStep(t, two, press("Shift+F10"))
+	_, _, results = browseStep(t, two, press("u"))
+	v, err := two.active.Evaluate(`() => document.activeElement.id + '|' + document.getElementById('a').value`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v != "a|" || len(results) != 1 || !strings.Contains(results[0], "undid an edit in another field") || strings.Contains(results[0], "focus went back to the field") {
+		t.Errorf("Undo in another field: state %v, results %q", v, results)
 	}
 }
 
