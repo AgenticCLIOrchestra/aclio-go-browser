@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.468.1] - 2027-01-02
+
+### Fixed
+- VoiceOver: an image with no name is now named by the URL tail Chrome gives VoiceOver, everywhere VoiceOver reads it. Before, only the cursor named it, by a decoded file name without the query ("red apple.png"), and focus speech, the rotor, the Item Chooser and the find commands said "image" or "Unlabeled graphic" alone.
+  - The string: Chromium's `-[AXPlatformNodeCocoa accessibilityLabel]` (`ax_platform_node_cocoa.mm`) gives an image with an empty name `url.substr(url.rfind('/'))` of Blink's `kUrl`. That is everything from the last '/' on, the slash kept (although Chromium's comment says "baz.png"), with the query and fragment, nothing percent-decoded: `<img src="/img/red%20apple.png?v=2">` is "/red%20apple.png?v=2". It is the whole URL when there is no '/', and "/" for a path ending in one.
+  - Which images: those Chromium's `isImage` accepts (an image role, no children) with a `kUrl`, which only an `<img>` has (`AXNodeObject::Url`: its resolved `src` or chosen `srcset` candidate). `role="img"` on a `<div>`, an `<svg>`, an image Chrome gives its prompt (eligible for annotation) and one with a custom label get nothing from it. A silently eligible image keeps its "Unlabeled graphic" role word: "/b.png", "Unlabeled graphic".
+  - `data:` and `blob:` URLs: Blink serialises `kUrl` whole, cut to 10,000 UTF-8 bytes (`kMaxStringAttributeLength` in `ax_object.cc`), so VoiceOver gets what follows their last '/' ("/%3E" for an inline SVG). Before, they were silent.
+  - Where: the cursor, focus speech (Tab to `<img src="/img/team-photo.jpg" tabindex=0>` says "/team-photo.jpg", "Unlabeled graphic"), the rotor's Images list, the Item Chooser, VO+Command+G, Quick Nav, VO+Fn+F3 and VO+Fn+F4.
+  - Navigate Images "With Descriptions" (the default) now lands on such an image, as Chrome hands it a non-empty description. TetraLogical heard "file src name + 'image'" with VO+ArrowRight and no settings changed (macOS 15.5, Chrome 139). An image with neither a name nor a URL is still skipped.
+  - Pronunciation goes through VoiceOver's punctuation setting as any text: "slash red percent 20apple.png?v equals 2" at Some, the default.
+  - Confidence: medium-high for the string Chrome exposes; medium that "With Descriptions" lands on it; low for how VoiceOver pronounces the slash and the query, and for what it says for a `data:` URL's tail (no recording).
+- VoiceOver's buffer no longer takes NVDA's `getNameForURL` name for an image. Its image case lacked the VoiceOver check, so the rotor, Item Chooser and find commands could read a focusable `<img src="/img/team-photo.jpg">` as NVDA's "team-photo", and an image in a link by its link's address.
+- NVDA: unchanged. Its buffer still names images from URLs by `nameForURL` ("team-photo"), and its focus speech has no URL (the new name is added in `voLabelled`, not in `voImageFocused`, which `nvdaImageFocused` copies).
+- Code: `imageFileName`, `voImageSrc` and `voImageSrcJS` are replaced by `voImageURLTail` and `voImageURLName` (`session/voiceover.go`), with `voNode.url` from CDP's `url` property; the new `voImageURLFocused` (`session/voimage.go`) names a focused image; `voImageSkipped`, `browseField` (`session/vbuf.go`) and `objectElement` (`session/review.go`) use it. The agent prompt's Navigate Images "always" line is reworded.
+- Docs: the README's VoiceOver cursor ("Navigate Images"), **Unlabeled images** and new **The URL tail** paragraphs; `Preset.VoiceOverNavigateImages`' comment.
+- Tests: `TestVoTreeItems` checks `voImageURLTail` (query, fragment, no decoding, `data:`, `blob:`, the 10,000-byte cut, no '/') and `voImageURLName`, and that With Descriptions lands on an unnamed image with a URL. `TestE2EVoiceOverNavigateImages` and `TestE2EVoiceOverUnlabeledImage` expect the URL tails under both settings, in the rotor, the find commands and Quick Nav. The new `TestE2EUnlabelledImageVoiceOver` checks Tab and the rotor on the "/unlabelled" page, with NVDA's focus speech unchanged.
+
 ## [0.468.0] - 2027-01-02
 
 ### Added
@@ -6729,6 +6746,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.468.1]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.0...v0.468.1
 [0.468.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.467.0...v0.468.0
 [0.467.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.466.0...v0.467.0
 [0.466.0]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.465.1...v0.466.0

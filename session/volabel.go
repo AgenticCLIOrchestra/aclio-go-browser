@@ -60,11 +60,12 @@ func voLabelsOf(a *announcer, create bool) map[int]string {
 }
 
 // voLabelled is fe as VoiceOver reads it: a copy with Chrome's image
-// annotation (voImageFocused, voimage.go), named by its custom label when
-// it (or its active descendant) has one, else fe itself. fe is never
-// changed, as NVDA reads the same element.
+// annotation (voImageFocused, voimage.go), an image with no name named by
+// its URL tail (voImageURLFocused), named by its custom label when it (or
+// its active descendant) has one, else fe itself. fe is never changed, as
+// NVDA reads the same element.
 func voLabelled(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
-	return voLabelOnly(a, voImageFocused(a, fe))
+	return voLabelOnly(a, voImageURLFocused(a, voImageFocused(a, fe)))
 }
 
 // voLabelOnly is voLabelled without looking up Chrome's image annotation:

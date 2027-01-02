@@ -1256,7 +1256,7 @@ func TestVoiceOverWebNavigationInPrompt(t *testing.T) {
 		want string
 	}{
 		{func(p *preset.Preset) { p.VoiceOverNavigateImages = preset.VoiceOverImagesNever }, `"Navigate Images" is "never"`},
-		{func(p *preset.Preset) { p.VoiceOverNavigateImages = preset.VoiceOverImagesAlways }, `images without alt text, said as "image"`},
+		{func(p *preset.Preset) { p.VoiceOverNavigateImages = preset.VoiceOverImagesAlways }, `neither alt text nor a src (an unlabelled <svg>, role="img" on a <div>), said as "image"`},
 		{func(p *preset.Preset) { p.VoiceOverWebAnnouncementsOff = true }, "VoiceOver's web announcements are off"},
 		{func(p *preset.Preset) { p.VoiceOverRowColumnNumbersOff = true }, "VO+Shift+T still says them"},
 		{func(p *preset.Preset) { p.VoiceOverGroupTableItems = true }, "VoiceOver's table item grouping is on"},

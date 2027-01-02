@@ -11,10 +11,12 @@ import (
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
 )
 
-// VoiceOver's Navigate Images: With Descriptions (the default) walks past an
-// image without alt text, Never past every image, Always onto all, those
-// without alt text said by their file name (the src's last path segment,
-// without the query) then "image", a bare "image" for a data: URL.
+// VoiceOver's Navigate Images: Never walks past every image; With
+// Descriptions (the default) and Always land on all of these, as Chrome
+// hands an <img> without alt text its URL tail as its description
+// (voImageURLName: from the src's last '/' on, the query kept, nothing
+// decoded; a data: URL's too), said through VoiceOver's punctuation
+// setting ("/" is "slash" at Some) then "image".
 func TestE2EVoiceOverNavigateImages(t *testing.T) {
 	e2e(t)
 	const dot = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E`
@@ -24,13 +26,14 @@ func TestE2EVoiceOverNavigateImages(t *testing.T) {
 <img src="/img/red%20apple.png?v=2" width="10" height="10">
 <img src="`+dot+`" width="10" height="10" alt="Logo">
 <p>End</p>`)
+	all := [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"slash percent 3E", "image", onPage("image")}, {"slash red percent 20apple.png?v equals 2", "image", onPage("image")}, {"Logo", "image", onPage("image")}, {"End"}}
 	for _, c := range []struct {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
-		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"Logo", "image", onPage("image")}, {"End"}}},
+		{"", all},
 		{preset.VoiceOverImagesNever, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"End"}}},
-		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {"image", onPage("image")}, {"red apple.png", "image", onPage("image")}, {"Logo", "image", onPage("image")}, {"End"}}},
+		{preset.VoiceOverImagesAlways, all},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -866,16 +869,17 @@ func TestE2EVoiceOverWebRegionCursorTextReplaced(t *testing.T) {
 // Chrome's image annotation (voimage.go): with a screen reader running,
 // Chrome gives the first image of at least 16x16 without usable alt text in
 // a frame its prompt as its name, and every such image the role word
-// "Unlabeled graphic". Under Navigate Images' default, With Descriptions,
-// the VoiceOver cursor lands on the first, which now has a description, and
-// skips the second; the 10x10 image and the alt="" one are as before. Under
-// Always the second is said by its file name, "Unlabeled graphic". The
-// rotor's Images list, VO+Command+G and Quick Nav's G say them so too (the
-// find commands without a file name, as for any unnamed image). A link
-// holding only such an image is read with the prompt and, as
-// accessibilityRoleDescription gives a node with the status whatever its
-// role, "Unlabeled graphic" in place of "link", by the cursor and on focus.
-// NVDA's speech has neither the prompt nor the role word.
+// "Unlabeled graphic". The second, silently eligible, has no name, so Chrome
+// hands VoiceOver its URL tail ("/b.png", voImageURLName) as its
+// description, said with "Unlabeled graphic"; the 10x10 one its URL tail
+// with "image". Under Navigate Images' default, With Descriptions, the
+// VoiceOver cursor lands on all three, as under Always; the alt="" one is
+// as before. The rotor's Images list, VO+Command+G and Quick Nav's G say
+// them so too. A link holding only such an image is read with the prompt
+// and, as accessibilityRoleDescription gives a node with the status
+// whatever its role, "Unlabeled graphic" in place of "link", by the cursor
+// and on focus. NVDA's speech has neither the prompt, the role word nor the
+// URL tail.
 func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 	e2e(t)
 	const prompt = "To get missing image descriptions, open the context menu."
@@ -892,8 +896,8 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 		images preset.VoiceOverNavigateImages
 		want   [][]string
 	}{
-		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {prompt, unlabeled, onImage}, {"End"}}},
-		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {prompt, unlabeled, onImage}, {"b.png", unlabeled, onImage}, {"c.png", "image", onPage("image")}, {"End"}}},
+		{"", [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {prompt, unlabeled, onImage}, {"slash b.png", unlabeled, onImage}, {"slash c.png", "image", onPage("image")}, {"End"}}},
+		{preset.VoiceOverImagesAlways, [][]string{{"Shop", "heading level 1", onPage("heading level 1")}, {prompt, unlabeled, onImage}, {"slash b.png", unlabeled, onImage}, {"slash c.png", "image", onPage("image")}, {"End"}}},
 	} {
 		b := openAnnouncing(t, srv, "/")
 		SetVoiceOverNavigateImages(b, c.images)
@@ -914,8 +918,8 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 		want []string
 	}{
 		{"VO+U", []string{"Images menu", prompt + " " + unlabeled}},
-		{"ArrowDown", []string{unlabeled}},
-		{"ArrowDown", []string{"image"}},
+		{"ArrowDown", []string{"slash b.png " + unlabeled}},
+		{"ArrowDown", []string{"slash c.png image"}},
 	} {
 		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
 			t.Errorf("Images list, %s: VoiceOver %q, want %q (%q)", c.key, vo, c.want, results)
@@ -928,9 +932,9 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 		want []string
 	}{
 		{"VO+Command+G", first},
-		{"VO+Command+G", []string{unlabeled, onImage}},
-		{"VO+Command+G", []string{"image", onPage("image")}},
-		{"VO+Command+Shift+G", []string{unlabeled, onImage}},
+		{"VO+Command+G", []string{"slash b.png", unlabeled, onImage}},
+		{"VO+Command+G", []string{"slash c.png", "image", onPage("image")}},
+		{"VO+Command+Shift+G", []string{"slash b.png", unlabeled, onImage}},
 		{"VO+Command+Shift+G", first},
 	} {
 		if _, vo, results := browseStep(t, b, press(c.key)); !reflect.DeepEqual(vo, c.want) {
@@ -941,6 +945,10 @@ func TestE2EVoiceOverUnlabeledImage(t *testing.T) {
 	browseStep(t, b, press("VO+q"))
 	if _, vo, results := browseStep(t, b, press("g")); !reflect.DeepEqual(vo, first) {
 		t.Errorf("Quick Nav g: VoiceOver %q, want %q (%q)", vo, first, results)
+	}
+	second := []string{"slash b.png", unlabeled, onImage}
+	if _, vo, results := browseStep(t, b, press("g")); !reflect.DeepEqual(vo, second) {
+		t.Errorf("Quick Nav g again: VoiceOver %q, want %q (%q)", vo, second, results)
 	}
 
 	// A link holding only such an image is read with its prompt, as an

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/agenticcliorchestra/aclio-go-browser/action"
 	"github.com/agenticcliorchestra/aclio-go-browser/preset"
@@ -280,17 +281,42 @@ func TestVoTreeItems(t *testing.T) {
 			t.Errorf("voMarkerWord(%q) = %q, want %q", text, got, want)
 		}
 	}
-	// An image with no alt text is read by its file name.
+	// An image with no alt text is read by Chromium's URL tail: from the
+	// last '/' on, the slash, query and fragment kept, nothing decoded.
+	long := "data:image/png;base64," + strings.Repeat("A", voMaxURLBytes) + "/tail"
+	noSlash := "javascript:void(0)"
 	for src, want := range map[string]string{
-		"https://example.com/img/red%20apple.png?v=2#x": "red apple.png",
-		"/img/":                       "",
-		"/logo.svg":                   "logo.svg",
-		"https://example.com/":        "",
-		"data:image/png;base64,iVBOR": "",
-		"":                            "",
+		"https://example.com/img/red%20apple.png?v=2#x": "/red%20apple.png?v=2#x",
+		"/img/":                           "/",
+		"/logo.svg":                       "/logo.svg",
+		"https://example.com/":            "/",
+		"https://example.com/a.png?x=b/c": "/c",
+		"data:image/png;base64,iVBOR":     "/png;base64,iVBOR",
+		"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/%3E": "/%3E",
+		"blob:https://example.com/5f0c": "/5f0c",
+		long:                            long[len("data:image"):voMaxURLBytes], // cut before "/tail"
+		noSlash:                         noSlash,                               // no '/': the whole URL
+		"":                              "",
 	} {
-		if got := imageFileName(src); got != want {
-			t.Errorf("imageFileName(%q) = %q, want %q", src, got, want)
+		if got := voImageURLTail(src); got != want {
+			t.Errorf("voImageURLTail(%q) = %q, want %q", src, got, want)
+		}
+	}
+	if got := voImageURLTail("/" + strings.Repeat("é", voMaxURLBytes)); len(got) != voMaxURLBytes-1 || !utf8.ValidString(got) {
+		t.Errorf("voImageURLTail cuts a long URL at %d bytes, valid UTF-8: %d bytes", voMaxURLBytes, len(got))
+	}
+	for _, c := range []struct {
+		nd   voNode
+		want string
+	}{
+		{voNode{role: "image", url: "/img/a.png"}, "/a.png"},
+		{voNode{role: "img", url: "/img/a.png"}, "/a.png"},
+		{voNode{role: "image"}, ""},                                        // role="img" on a <div>: no kUrl
+		{voNode{role: "image", url: "/img/a.png", children: []int{3}}, ""}, // not Chromium's isImage
+		{voNode{role: "link", url: "/img/a.png"}, ""},
+	} {
+		if got := voImageURLName(c.nd); got != c.want {
+			t.Errorf("voImageURLName(%+v) = %q, want %q", c.nd, got, c.want)
 		}
 	}
 	if got := ids(voFlat(tr, tr.root, nil)); !reflect.DeepEqual(got, []string{"2", "4t", "5", "6", "8", "9", "11"}) {
@@ -3575,6 +3601,13 @@ func TestVoImageAnnotations(t *testing.T) {
 	}
 	if voImageSkipped(tr, tr.nodes[tr.byID["6"]]) || !voImageSkipped(tr, tr.nodes[tr.byID["7"]]) || !voImageSkipped(tr, tr.nodes[tr.byID["3"]]) {
 		t.Error("With Descriptions: want the eligible image an item, the silently eligible and the small one skipped")
+	}
+	// With a URL (Blink's kUrl: an <img>'s src), Chrome hands VoiceOver the
+	// URL tail as its description, so With Descriptions lands on it too.
+	withURL := tr.nodes[tr.byID["7"]]
+	withURL.url = "http://x/img/b.png"
+	if voImageSkipped(tr, withURL) {
+		t.Error("With Descriptions: want an unnamed image with a URL an item")
 	}
 	fe := voImageOf(tr, tr.byID["7"], &preset.FocusedElement{Role: strPtr("image"), Name: strPtr("")})
 	if fe.VoiceOverImageAnnotation != s || derefString(fe.Name) != "" {

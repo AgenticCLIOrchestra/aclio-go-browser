@@ -473,10 +473,13 @@ type Preset struct {
 	// VoiceOverNavigateImages is VoiceOver Utility's Web > Navigation >
 	// "Navigate Images", for a preset that perceives the focused element:
 	// the zero value is VoiceOver's default, With Descriptions (the
-	// VoiceOver cursor stops only on an image with a description, its alt
-	// text). Never stops on no image (a focusable one aside, as any element
-	// that takes focus); Always stops on an image without one too, said as
-	// "image". The rotor's Images list and Quick Nav's G are unchanged.
+	// VoiceOver cursor stops only on an image with a description: its alt
+	// text, or for an <img> without it the tail of its src Chrome hands
+	// VoiceOver, session/voiceover.go's voImageURLTail). Never stops on no
+	// image (a focusable one aside, as any element that takes focus); Always
+	// stops on an image without a description too (an unlabelled <svg>),
+	// said as "image". The rotor's Images list and Quick Nav's G are
+	// unchanged.
 	VoiceOverNavigateImages VoiceOverNavigateImages
 	// VoiceOverWebAnnouncementsOff turns off VoiceOver Utility's Web >
 	// Navigation > "Enable Web Announcements" ("Have VoiceOver speak

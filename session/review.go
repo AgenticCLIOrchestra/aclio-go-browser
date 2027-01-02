@@ -1047,6 +1047,13 @@ func objectElement(buf *vbuf, n int) *preset.FocusedElement {
 	if buf.nodes[n].internal == "RootWebArea" {
 		role = "document"
 	}
+	if buf.voiceOver && name == "" && voIsImage(role) {
+		// An unnamed image in VoiceOver's buffer: its URL tail, which its
+		// content holds (browseField, voImageURLName), is what Chromium
+		// hands VoiceOver as its description, so a find command or Quick
+		// Nav landing on it says it as the cursor does.
+		name = f.Content
+	}
 	state := f.AXState
 	state.SamePage = false // a browse mode buffer's, which objects don't have
 	fe := &preset.FocusedElement{Name: &name, AXState: state, NodeID: buf.nodes[n].ax.BackendNodeID, InTreeGrid: f.InTreeGrid}

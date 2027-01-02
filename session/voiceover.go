@@ -3468,6 +3468,10 @@ type voNode struct {
 	// works it out for a tree item), 0 for none: an outline row's, for
 	// VO-Command-Backslash (voOutlineParent).
 	level int
+	// url is Blink's kUrl for it (CDP's url property): an <img>'s source,
+	// whose tail VoiceOver reads for it when it has no name
+	// (voImageURLName); a link's destination.
+	url string
 }
 
 type voKindOf int
@@ -3637,6 +3641,8 @@ func voTreeOf(nodes []cdpAXNode) *voTree {
 				if f, ok := p.Value.Value.(float64); ok {
 					vn.level = int(f)
 				}
+			case "url":
+				vn.url, _ = p.Value.Value.(string)
 			}
 		}
 		t.nodes = append(t.nodes, vn)
@@ -3783,7 +3789,8 @@ func voTreeKindOf(t *voTree, i int) voKindOf {
 	}
 	if voImageSkipped(t, n) {
 		// VoiceOver Utility > Web > Navigate Images: "With Descriptions" by
-		// default, VoiceOver navigates only to images with alt text.
+		// default, VoiceOver navigates only to images with a description
+		// (alt text, or an <img>'s URL tail).
 		return voSkip
 	}
 	if preset.VoiceOverUnnamedFigure(n.role, n.name, n.hasFigcaption) {
@@ -3974,10 +3981,19 @@ func voHasInner(t *voTree, i int) bool {
 
 // voImageSkipped reports whether n is an image the VoiceOver cursor of t
 // doesn't land on, by VoiceOver's Navigate Images setting: With
-// Descriptions (the default) skips one with no name (an <img> without alt
-// text; the frame's first image Chrome annotates has its prompt as its name,
-// voimage.go, so it isn't skipped), Never every image, Always none. A
-// focusable image is never skipped: it takes focus, as any control.
+// Descriptions (the default) skips one Chrome gives no description, Never
+// every image, Always none. A focusable image is never skipped: it takes
+// focus, as any control.
+//
+// Under With Descriptions an image has a description when it has a name
+// (alt text; the frame's first image Chrome annotates has its prompt as its
+// name, voimage.go), and also when it has none but Chrome hands VoiceOver
+// its URL tail as its AXDescription (voImageURLName: an <img> without alt
+// text, a silently eligible one included), so VoiceOver lands on it too, as
+// TetraLogical heard with VO+Right and no settings changed ("file src name +
+// 'image'", macOS 15.5, Chrome 139). Medium confidence: no recording shows
+// how VoiceOver's setting tells a description from a URL. An image with
+// neither (role="img" on a <div>, an <svg>) is still skipped.
 func voImageSkipped(t *voTree, n voNode) bool {
 	if !voIsImage(n.role) || n.focusable {
 		return false
@@ -3988,7 +4004,7 @@ func voImageSkipped(t *voTree, n voNode) bool {
 	case preset.VoiceOverImagesAlways:
 		return false
 	}
-	return strings.TrimSpace(n.name) == ""
+	return strings.TrimSpace(n.name) == "" && voImageURLName(n) == ""
 }
 
 // voListItemCount is how many list items list n has, its nested lists'
@@ -5526,16 +5542,7 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 			marker = []string{m}
 		}
 	}
-	var src string // an unnamed image's source, read with its element
-	var withSrc func(string, *preset.FocusedElement)
-	if voIsImage(node.role) {
-		withSrc = func(obj string, fe *preset.FocusedElement) {
-			if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
-				src = voImageSrc(a, obj)
-			}
-		}
-	}
-	fe := voElementWith(a, t, n, withSrc)
+	fe := voElementWith(a, t, n, nil)
 	if fe != nil && node.role == voMathRole {
 		// "math", then its expression in words (vomath.go).
 		fe.VoiceOverMath = voMathExpr(voTreeMath{t}, n)
@@ -5551,16 +5558,19 @@ func voSpeakAfter(a *announcer, t *voTree, n int, before *preset.BrowseTableCell
 	}
 	if fe.Name == nil || strings.TrimSpace(*fe.Name) == "" {
 		// An image Chrome gives its prompt as its name has it already
-		// (voImageOf); a silently eligible one is said by its file name, as
-		// any unnamed image, its role word "Unlabeled graphic" (low
-		// confidence for the two together).
+		// (voImageOf); a silently eligible one is said by its URL tail, as
+		// any unnamed image (voImageURLName), with its role word "Unlabeled
+		// graphic": Chromium's accessibilityLabel gives the tail for a
+		// kSilentlyEligibleForAnnotation image, its
+		// accessibilityRoleDescription the role word (medium confidence
+		// for the two together).
 		switch {
 		case voTreeKind(t, n) == voLeaf && !voControlRoles[node.role]:
 			if s := voTreeText(t, n); s != "" {
 				fe.Name = &s
 			}
 		case voIsImage(node.role):
-			if s := imageFileName(src); s != "" {
+			if s := voImageURLName(node); s != "" {
 				fe.Name = &s
 			}
 		}
@@ -5682,46 +5692,63 @@ func voMarkerWord(text string) string {
 	return text
 }
 
-// voImageSrcJS is an image's source URL, "" for none.
-const voImageSrcJS = `function () {
-  return (this.nodeType === 1 && (this.currentSrc || this.getAttribute('src') && this.src)) || '';
-}`
+// voMaxURLBytes is Blink's kMaxStringAttributeLength: AXObject's
+// SerializeUnignoredAttributes passes an image's kUrl through
+// TruncateAndAddStringAttribute, which cuts it to this many UTF-8 bytes (at
+// a character boundary) before Chromium's macOS code reads it
+// (third_party/blink/renderer/modules/accessibility/ax_object.cc). CDP's
+// url property comes from the same serialised node data, already cut; the
+// cut here only guards against a URL that didn't come from Blink.
+const voMaxURLBytes = 10000
 
-// voImageSrc is the source URL of image object obj, "" for none. Its file
-// name (imageFileName: the last segment of its path, without the query,
-// decoded) is what VoiceOver reads in place of a name for an image without
-// alt text (Chromium's AXURL): TetraLogical heard "file src name + 'image'"
-// with macOS 15.5 and Chrome 139 (low-medium confidence). It is "" for a
-// data: or blob: URL, an element with no src (role="img").
-func voImageSrc(a *announcer, obj string) string {
-	var res struct {
-		Result struct {
-			Value string `json:"value"`
-		} `json:"result"`
+// voImageURLTail is what Chromium gives VoiceOver as the AXDescription of an
+// image whose name is empty (-[AXPlatformNodeCocoa accessibilityLabel],
+// ui/accessibility/platform/ax_platform_node_cocoa.mm: "Given an image where
+// there's no other title, return the base part of the filename"), from url,
+// Blink's kUrl for it (AXNodeObject::Url: an <img>'s
+// CompleteURL(ImageSourceURL()), its src or the srcset candidate chosen,
+// white space stripped): everything from the URL's last '/' on, the slash
+// kept (url.substr(url.rfind('/')), although the comment says "baz.png"),
+// the query and fragment kept, nothing percent-decoded; the whole URL when
+// it has no '/'; "/" for a path ending in one. So
+// "https://example.com/img/red%20apple.png?v=2#x" gives
+// "/red%20apple.png?v=2#x". A data: or blob: URL is no exception: Blink
+// serialises kUrl whole, cut to voMaxURLBytes, so VoiceOver gets what
+// follows its last '/' ("/%3E" for an inline SVG's data: URL, a piece of the
+// base64 for a base64 one). TetraLogical heard "file src name + 'image'"
+// with macOS 15.5 and Chrome 139. Confidence: medium-high in the string
+// Chrome exposes; low in how VoiceOver pronounces it, which here is its
+// punctuation setting's as for any text (voiceOverSymbols: at Some, the
+// default, "/" is "slash" and "=" "equals"), and in what it makes of a data:
+// URL's tail (no recording). "" for no URL. NVDA names images from URLs by
+// its own rules (nameForURL), apart from this.
+func voImageURLTail(url string) string {
+	if len(url) > voMaxURLBytes {
+		cut := voMaxURLBytes
+		for cut > 0 && !utf8.RuneStart(url[cut]) {
+			cut--
+		}
+		url = url[:cut]
 	}
-	if cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
-		"objectId":            obj,
-		"functionDeclaration": voImageSrcJS,
-		"returnByValue":       true,
-	}, &res) != nil {
-		return ""
+	if i := strings.LastIndexByte(url, '/'); i >= 0 {
+		return url[i:]
 	}
-	return res.Result.Value
+	return url
 }
 
-// imageFileName is the last segment of src's path, without its query or
-// fragment, percent-decoded; "" for a data: or blob: URL or a path with no
-// file name.
-func imageFileName(src string) string {
-	u, err := neturl.Parse(strings.TrimSpace(src))
-	if err != nil || u.Opaque != "" || u.Scheme == "data" || u.Scheme == "blob" {
+// voImageURLName is the URL tail (voImageURLTail) VoiceOver reads for node
+// nd of VoiceOver's tree in place of an empty name: "" unless it is an image
+// to Chromium's isImage (an image role, voIsImage, with no children: a
+// <canvas> with fallback content, an <svg> with accessible children get
+// nothing) with Blink's kUrl, which only an <img> has (role="img" on a
+// <div>, an <svg> or an SVG <image> gets nothing). Whether its name is empty
+// is the caller's to check: an image Chrome gives its prompt (eligible for
+// annotation, voimage.go) or a custom label (volabel.go) has one.
+func voImageURLName(nd voNode) string {
+	if !voIsImage(nd.role) || len(nd.children) > 0 || nd.url == "" {
 		return ""
 	}
-	p := u.Path // a path ending in "/" has no file name
-	if i := strings.LastIndex(p, "/"); i >= 0 {
-		p = p[i+1:]
-	}
-	return strings.TrimSpace(p)
+	return voImageURLTail(nd.url)
 }
 
 // voRoleWords is group n's role as VoiceOver words it ("list", "heading
@@ -7959,7 +7986,8 @@ func voDescribeFocus(a *announcer) ([]string, error) {
 	if fe == nil {
 		return voWebAreaSpeech(a, preset.VoiceOverWebAreaIn(voLocaleOf(a)))
 	}
-	item := *voImageFocused(a, fe) // Chrome's image annotation (voimage.go)
+	// Chrome's image annotation, an unnamed image's URL tail (voimage.go).
+	item := *voImageURLFocused(a, voImageFocused(a, fe))
 	item.Context, item.VoiceOverDescriptionList = nil, nil
 	return voAnnounce(a, &item, nil), nil
 }
