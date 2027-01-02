@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.468.5] - 2027-01-02
+
+### Fixed
+- VoiceOver (Mac): Chrome's context menu (VO+Shift+M) now runs Print…, Cut, Undo, Redo, Paste and Match Style and Select All, as Windows' menus have since 0.468.0. Before, they closed the menu saying they "aren't simulated", so a blind Mac tester who picked Cut or Print… heard the menu close, found nothing happened, and could falsely report the feature broken.
+  - Print… opens Chrome's print preview as Command+P does (`requestPrintPreview`). VoiceOver says "Print", "dialog", "Print", "button", and the result starts "Chrome's context menu: chose Print…, and Chrome opened its print preview".
+  - Cut, Undo, Redo and Select All run Chrome's editing commands on the field (`contextMenuEdit`). Paste and Match Style pastes the clipboard's plain text as Paste does (`contextMenuPaste`). The page gets its `cut` and `paste` events and can cancel them.
+  - The results are worded as Windows' are ("Chrome's context menu: chose Cut, which cut "apple pie" to the clipboard (it holds "apple pie"), leaving the field holding ""; focus went back to the field."), a cancelled `cut` or `paste` too. The titles are still the Mac's ("Paste and Match Style", "Select All", "Print…").
+- VoiceOver (Mac): Chrome's menu bar (VO+M) now runs the Edit menu's Undo (⌘Z), Redo (⇧⌘Z), Cut (⌘X), Copy (⌘C), Paste (⌘V), Paste and Match Style (⇧⌘V), Delete and Select All (⌘A) on the page's focus. Chrome routes AppKit's `undo:`, `redo:`, `cut:`, `copy:`, `paste:`, `pasteAndMatchStyle:`, `delete:` and `selectAll:` to `WebContents::Undo`, `Redo`, `Cut`, `Copy`, `Paste`, `PasteAndMatchStyle`, `Delete` and `SelectAll` (Apple's [Mac keyboard shortcuts](https://support.apple.com/en-us/102650) for the key equivalents). Before, all eight said they aren't simulated, even though the context menu's Copy and Paste worked.
+  - They run the context menu's commands. Delete deletes the field's selection (execCommand `delete`; medium confidence: Chrome's `IDC_CONTENT_CONTEXT_DELETE`, which has no key equivalent). Select All outside a field selects the page's text. Results read "Chrome's menu bar: chose Edit > Paste, which inserted "apple pie" from the clipboard into the field; focus went back to it.".
+  - All eight are enabled whatever the focus, selection or clipboard, as Chrome leaves them with the page focused (`RenderWidgetHostViewCocoa -validateUserInterfaceItem:` and `RenderWidgetHostViewMacEditCommandHelper::IsMenuItemEnabled`). A command with nothing to act on reports that nothing changed, so the Edit menu opens on Undo.
+- VoiceOver's echo: focus stays where it was, and VoiceOver says the field's change as after Command+V, Command+X, Command+Z or Command+A. It comes from the value change Chromium posts whatever changed the field (`BrowserAccessibilityManagerMac::OnAtomicUpdateFinished`, `computeTextEdit`: `AXTextEditTypeInsert` / `Delete`). Pasting "apple pie" says "apple pie". Cutting, deleting or undoing it says it as "When deleting text" has it ("(lower pitch)", "apple pie" by default). Select All says "apple pie", "selected". Copy says nothing. The change is said once, whether the announcer reads the page's own text entry first or not. Medium confidence on the wording, as for the Command keys. VoiceOver's menu speech is unchanged (title, key equivalent as VoiceOver reads it, "menu item"; low confidence).
+- NVDA: unchanged. It never sees the Mac menus, and Windows' menus run the same code with the same results. NVDA hears only what a Mac menu's command does to the page, through its usual editing events, as when Windows' menu runs it.
+- Code: `winOnlyActs` is gone. The editing results move from `chooseChromeMenuItem` to `runMenuEdit` (`session/chromeui.go`), which takes the menu's prefix, so the menu bar shares them. `voMenuEditEcho` reads the field before the command and echoes it after (`voiceOverStartIn` / `voiceOverEnd`). `announcer.voScriptEchoes` counts `voScriptEdit`'s echoes so the change isn't said twice. `contextMenuEdit` takes that echo and reports `Field`, and `editCommandJS` runs `delete` on a selection alone. The new `ctxDelete`, `menuEditCommands` and `menuEdits`. In `session/vomenubar.go`: `macEdit` items in the Edit menu, and `chooseMacMenuItem` running them through `runMenuEdit`.
+- Docs: the README's VO+Shift+M and VO+M paragraphs, agent/SCREEN_READER.md, and the comments at the top of `session/vomenubar.go` and `session/chromeui.go`.
+- Tests: `TestChromeUI` checks that no simulated item keeps an "isn't simulated" wording, that the Mac menu's Print… asks for the print preview, and `menuEdits`. `TestVoiceOverMenuBarItems` checks the Edit items' actions, key equivalents and that all are enabled. `TestVoiceOverMenuBarSpeech` checks Undo, Paste and Match Style, Delete and Select All. `TestE2EChromeContextMenuVoiceOver` runs Cut, Undo and Select All on a field with VoiceOver's echo, then Print… opening the preview. `TestE2EVoiceOverMenuBar` runs Edit > Select All, Copy, Paste and Undo on a field with VoiceOver's echo, a Delete with nothing selected, and a paste the page cancels. It also expects Edit to open on Undo on the page.
+
 ## [0.468.4] - 2027-01-02
 
 ### Fixed
@@ -6783,6 +6799,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MIT `LICENSE`
 - CI: PR checks (Go build, vet + test, changelog and version validation) and a post-merge release pipeline (git tag, GitHub release with the version's changelog entry, Go proxy trigger)
 
+[0.468.5]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.4...v0.468.5
 [0.468.4]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.3...v0.468.4
 [0.468.3]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.2...v0.468.3
 [0.468.2]: https://github.com/AgenticCLIOrchestra/aclio-go-browser/compare/v0.468.1...v0.468.2

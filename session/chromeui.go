@@ -134,7 +134,9 @@ import (
 // wrapping; letters typed close together, or in one type action, select the
 // first enabled item starting with them (type-select: the Mac's menus have
 // no mnemonics); Return or Space chooses, Escape closes, focus back where it
-// was, VoiceOver saying nothing more (low confidence).
+// was, VoiceOver saying nothing more (low confidence). A chosen item runs as
+// Windows' does (Print… the print preview, the field's editing items
+// runMenuEdit), VoiceOver echoing the field's change (voMenuEditEcho).
 // Every key goes to the menu (voChromeMenuKey), reaching neither NVDA nor the
 // page; NVDA hears only what a chosen item does to the page.
 //
@@ -291,20 +293,20 @@ const (
 	appFind                                   // its IDC_FIND
 	appHistory                                // its History submenu
 	appRestoreTab                             // a recently closed tab in it (IDC_RESTORE_TAB for the last)
-	// Windows' menus alone (winOnlyActs): the Mac's menu VoiceOver opens
-	// keeps these items not simulated.
+	// Windows' menus and the Mac's (the context menu VO+Shift+M opens, the
+	// menu bar's Print… and Edit menu VO+M reaches) run these alike.
 	ctxPrint      // IDC_PRINT: the app menu's, the page's and the selection's Print...
 	ctxCut        // IDC_CONTENT_CONTEXT_CUT
 	ctxUndo       // IDC_CONTENT_CONTEXT_UNDO
 	ctxRedo       // IDC_CONTENT_CONTEXT_REDO
 	ctxPastePlain // IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE
 	ctxSelectAll  // IDC_CONTENT_CONTEXT_SELECTALL
+	ctxDelete     // the Mac menu bar's Edit > Delete (AppKit's delete:, IDC_CONTENT_CONTEXT_DELETE)
 )
 
-// winOnlyActs are the actions Windows' menus run and the Mac's doesn't: the
-// chromeMenus entries both share keep their what for the Mac's "isn't
-// simulated".
-var winOnlyActs = map[chromeMenuAction]bool{ctxPrint: true, ctxCut: true, ctxUndo: true, ctxRedo: true, ctxPastePlain: true, ctxSelectAll: true}
+// menuEditCommands are the editing commands (execCommand's) the menus'
+// Cut, Undo, Redo, Select All and Delete run (contextMenuEdit).
+var menuEditCommands = map[chromeMenuAction]string{ctxCut: "cut", ctxUndo: "undo", ctxRedo: "redo", ctxSelectAll: "selectAll", ctxDelete: "delete"}
 
 // chromeMenuNeeds is what a context menu item needs to be enabled.
 type chromeMenuNeeds int
@@ -424,11 +426,11 @@ func ctxItem(label, mac, accel, what string) chromeMenuItem {
 // text (the accelerator shown); its keyboard shortcut the mnemonic, which
 // NVDA's UIA objects read as the access key.
 //
-// Windows' Print... opens the print preview as Control+P does, and the
-// field's Undo, Redo, Cut, Paste as plain text and Select all run Chrome's
-// editing commands on the field (WebContents::Undo, Redo, Cut,
-// PasteAndMatchStyle, SelectAll), as their keys do; on the Mac they stay
-// not simulated (winOnlyActs), their what saying what Chrome would do.
+// Print... opens the print preview as Control+P (Command+P) does, and the
+// field's Undo, Redo, Cut, Paste as plain text (Paste and Match Style) and
+// Select all run Chrome's editing commands on the field (WebContents::Undo,
+// Redo, Cut, PasteAndMatchStyle, SelectAll), as their keys do, on Windows
+// and on the Mac alike.
 //
 // On the Mac the same menus are an NSMenu (MenuControllerCocoa): each title
 // is the Mac's string (IDS_* in title case where the Mac has one,
@@ -450,7 +452,7 @@ var chromeMenus = map[chromeMenuKind][]chromeMenuItem{
 		{label: "&Forward", mac: "Forward", accel: "Alt+Right Arrow", act: ctxForward, needs: needsForward},
 		{label: "&Reload", mac: "Reload", accel: "Ctrl+R", act: ctxReload},
 		ctxItem("Save &as...", "Save As…", "Ctrl+S", "open its Save As dialog for the page"),
-		{label: "&Print...", mac: "Print…", accel: "Ctrl+P", act: ctxPrint, what: "open its print preview"},
+		{label: "&Print...", mac: "Print…", accel: "Ctrl+P", act: ctxPrint},
 		ctxItem("&Cast...", "Cast…", "", "look for devices to cast the tab to"),
 		ctxItem("Search with Google &Lens", "Search with Google Lens", "", "search the page's images with Google Lens in its side panel"),
 		ctxItem("&View page source", "View Page Source", "Ctrl+U", "open the page's source in a new tab"),
@@ -466,18 +468,18 @@ var chromeMenus = map[chromeMenuKind][]chromeMenuItem{
 	},
 	ctxEditable: {
 		{label: "&Emoji", mac: "Emoji & Symbols", what: "open Windows' emoji panel", macWhat: "open the Mac's Character Viewer"},
-		{label: "&Undo", mac: "Undo", accel: "Ctrl+Z", act: ctxUndo, what: "undo the field's last edit"},
-		{label: "&Redo", mac: "Redo", accel: "Ctrl+Shift+Z", act: ctxRedo, what: "redo the field's last undone edit"},
-		{label: "Cu&t", mac: "Cut", accel: "Ctrl+X", act: ctxCut, needs: needsSelection, what: "cut the field's selection to the clipboard"},
+		{label: "&Undo", mac: "Undo", accel: "Ctrl+Z", act: ctxUndo},
+		{label: "&Redo", mac: "Redo", accel: "Ctrl+Shift+Z", act: ctxRedo},
+		{label: "Cu&t", mac: "Cut", accel: "Ctrl+X", act: ctxCut, needs: needsSelection},
 		{label: "&Copy", mac: "Copy", accel: "Ctrl+C", act: ctxCopy, needs: needsSelection},
 		{label: "&Paste", mac: "Paste", accel: "Ctrl+V", act: ctxPaste, needs: needsClipboard},
-		{label: "Paste as plain te&xt", mac: "Paste and Match Style", accel: "Ctrl+Shift+V", act: ctxPastePlain, needs: needsClipboard, what: "paste the clipboard's text without its formatting"},
-		{label: "Select &all", mac: "Select All", accel: "Ctrl+A", act: ctxSelectAll, what: "select all of the field's text"},
+		{label: "Paste as plain te&xt", mac: "Paste and Match Style", accel: "Ctrl+Shift+V", act: ctxPastePlain, needs: needsClipboard},
+		{label: "Select &all", mac: "Select All", accel: "Ctrl+A", act: ctxSelectAll},
 		ctxItem("I&nspect", "Inspect", "", "open its developer tools"),
 	},
 	ctxSelection: {
 		{label: "&Copy", mac: "Copy", accel: "Ctrl+C", act: ctxCopy},
-		{label: "&Print...", mac: "Print…", accel: "Ctrl+P", act: ctxPrint, what: "open its print preview"},
+		{label: "&Print...", mac: "Print…", accel: "Ctrl+P", act: ctxPrint},
 		ctxItem("I&nspect", "Inspect", "", "open its developer tools"),
 	},
 }
@@ -1857,9 +1859,6 @@ func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu
 		}
 		closeChromeMenuLocked(a, speak)
 	}
-	if m.mac && winOnlyActs[it.act] {
-		it.act = ctxNotSimulated // the Mac's menu: VoiceOver's results unchanged
-	}
 	switch it.act {
 	case ctxPrint:
 		// As Control+P, with no key reaching the page: the print preview
@@ -1920,72 +1919,22 @@ func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu
 	}
 	back := menuBackTo(a.nvda)
 	closeMenu(true)
-	clip := a.nvda.clipboard
+	if menuEdits(it.act) {
+		// The Mac's menu: VoiceOver echoes what the command did to the field.
+		var echo func()
+		if m.mac {
+			echo = voMenuEditEcho(a, it.act)
+		}
+		clip := a.nvda.clipboard
+		unlock()
+		msg, err := runMenuEdit(b, it.act, fmt.Sprintf("Chrome's %s: chose %s", menuNoun(m), name), name, clip, false, echo)
+		if err != nil {
+			return nil, err
+		}
+		return report(msg)
+	}
 	unlock()
 	switch it.act {
-	case ctxCopy:
-		text, err := contextMenuCopy(b)
-		if err != nil {
-			return nil, err
-		}
-		return report(fmt.Sprintf("Chrome's context menu: chose Copy, which copied %q to the clipboard; focus went back where it was in the page.", text))
-	case ctxPaste:
-		pasted, err := contextMenuPaste(b, clip)
-		if err != nil {
-			return nil, err
-		}
-		if !pasted {
-			return report("Chrome's context menu: chose Paste; the page cancelled the paste event, so nothing was inserted. Focus went back where it was in the page.")
-		}
-		return report(fmt.Sprintf("Chrome's context menu: chose Paste, which inserted %q from the clipboard into the field; focus went back to it.", clip))
-	case ctxPastePlain:
-		// The clipboard holds plain text alone: PasteAndMatchStyle pastes
-		// it as Paste does.
-		pasted, err := contextMenuPaste(b, clip)
-		if err != nil {
-			return nil, err
-		}
-		if !pasted {
-			return report(fmt.Sprintf("Chrome's context menu: chose %s; the page cancelled the paste event, so nothing was inserted. Focus went back to the field.", name))
-		}
-		return report(fmt.Sprintf("Chrome's context menu: chose %s, which inserted %q from the clipboard into the field as plain text; focus went back to it.", name, clip))
-	case ctxCut, ctxUndo, ctxRedo, ctxSelectAll:
-		r, err := contextMenuEdit(b, map[chromeMenuAction]string{ctxCut: "cut", ctxUndo: "undo", ctxRedo: "redo", ctxSelectAll: "selectAll"}[it.act])
-		if err != nil {
-			return nil, err
-		}
-		changed := r.After != r.Before
-		var did string
-		switch it.act {
-		case ctxCut:
-			a2, unlock2 := omniboxLock(b)
-			got := a2.nvda.clipboard
-			unlock2()
-			if r.Cancelled {
-				did = "but the page cancelled the cut event, so Chrome cut nothing itself (the clipboard holds what the page put there, if anything)"
-				if r.After != r.Before {
-					did += fmt.Sprintf("; the field holds %q now", r.After)
-				}
-			} else {
-				did = fmt.Sprintf("which cut %q to the clipboard (it holds %q), leaving the field holding %q", r.Text, got, r.After)
-			}
-		case ctxUndo, ctxRedo:
-			verb := map[chromeMenuAction]string{ctxUndo: "undid", ctxRedo: "redid"}[it.act]
-			switch {
-			case r.Moved:
-				did = fmt.Sprintf("which %s an edit in another field, as the frame's edit history does: focus moved to it, and it holds %q now", verb, r.After)
-			case changed:
-				did = fmt.Sprintf("which %s the field's last %sedit: the field holds %q now", verb, map[chromeMenuAction]string{ctxUndo: "", ctxRedo: "undone "}[it.act], r.After)
-			default:
-				did = fmt.Sprintf("but the field had nothing to %s, so nothing changed", strings.ToLower(name))
-			}
-		default:
-			did = fmt.Sprintf("which selected all of the field's text (%q)", r.After)
-		}
-		if r.Moved {
-			return report(fmt.Sprintf("Chrome's context menu: chose %s, %s.", name, did))
-		}
-		return report(fmt.Sprintf("Chrome's context menu: chose %s, %s; focus went back to the field.", name, did))
 	case ctxOpenLinkNewTab:
 		p, err := b.context.NewPage()
 		if err != nil {
@@ -2010,6 +1959,150 @@ func chooseChromeMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu
 		back = "where it was in the page"
 	}
 	return report(fmt.Sprintf("Chrome's %s: chose %s, which isn't simulated (Chrome would %s): Chrome closed the menu, and focus went back %s.", menuNoun(m), name, what, back))
+}
+
+// menuEdits reports whether act is an editing command a menu runs on the
+// page's focus: Copy, Paste, Paste as plain text (Paste and Match Style),
+// Cut, Undo, Redo, Select all and the Mac menu bar's Delete.
+func menuEdits(act chromeMenuAction) bool {
+	switch act {
+	case ctxCopy, ctxPaste, ctxPastePlain:
+		return true
+	}
+	_, ok := menuEditCommands[act]
+	return ok
+}
+
+// voMenuEditEcho reads the focused field before a Mac menu's editing
+// command act, with a.mu held, and returns what speaks VoiceOver's echo of
+// what the command did (nil: none), to call once it has run, before the
+// announcer reads what the page queued (a.mu not held: it takes it), as a
+// key's echo is (pressInFieldNVDA). Chromium on macOS posts the field's
+// value change (BrowserAccessibilityManagerMac::OnAtomicUpdateFinished,
+// computeTextEdit: AXTextEditTypeInsert / Delete) whatever changed it, so
+// VoiceOver says a menu's Paste, Cut, Undo or Redo as it says Command+V,
+// Command+X, Command+Z or Shift+Command+Z (the pasted text, the deleted one
+// as "When deleting text" has it), and Select All's selection as
+// Command+A's. Copy changes nothing: no echo.
+func voMenuEditEcho(a *announcer, act chromeMenuAction) func() {
+	if act == ctxCopy || a == nil || a.vo == nil {
+		return nil
+	}
+	vo := voiceOverStartIn(a, act == ctxSelectAll, act != ctxSelectAll)
+	if vo == nil {
+		return nil
+	}
+	said := a.voScriptEchoes
+	return func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if a.voScriptEchoes != said {
+			// The announcer read the page's text entry for the command
+			// (execCommand's) meanwhile, and VoiceOver said the change from
+			// it (voScriptEdit): once, as Chromium posts it once.
+			a.voEcho = nil
+			return
+		}
+		voiceOverEnd(a, vo, false, false)
+	}
+}
+
+// runMenuEdit runs editing command act (menuEdits), the item chosen named
+// name, how saying where ("Chrome's context menu: chose Cut", "Chrome's menu
+// bar: chose Edit > Cut"), clip the clipboard's text, bar whether the Mac's
+// menu bar ran it (its Select All may select the page's text, outside a
+// field), and echo (nil for none) called once the command ran
+// (voMenuEditEcho). It returns what happened, for the result. Call it with
+// a.mu not held.
+func runMenuEdit(b *Browser, act chromeMenuAction, how, name, clip string, bar bool, echo func()) (string, error) {
+	switch act {
+	case ctxCopy:
+		text, err := contextMenuCopy(b)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("%s, which copied %q to the clipboard; focus went back where it was in the page.", how, text), nil
+	case ctxPaste, ctxPastePlain:
+		// The clipboard holds plain text alone: PasteAndMatchStyle pastes
+		// it as Paste does.
+		pasted, editable, err := contextMenuPaste(b, clip)
+		if err != nil {
+			return "", err
+		}
+		plain := ""
+		if act == ctxPastePlain {
+			plain = " as plain text"
+		}
+		switch {
+		case bar && !editable:
+			return how + "; focus isn't in an editable field, so nothing was inserted; focus stayed where it was in the page.", nil
+		case pasted && clip == "":
+			// Chrome's paste leaves the field alone when the clipboard holds
+			// no text (Editor::PasteAsPlainTextWithPasteboard).
+			return how + ", but the clipboard holds no text, so nothing was inserted; focus went back where it was in the page.", nil
+		}
+		if echo != nil {
+			echo()
+		}
+		switch {
+		case !pasted && act == ctxPaste:
+			return how + "; the page cancelled the paste event, so nothing was inserted. Focus went back where it was in the page.", nil
+		case !pasted:
+			return how + "; the page cancelled the paste event, so nothing was inserted. Focus went back to the field.", nil
+		}
+		return fmt.Sprintf("%s, which inserted %q from the clipboard into the field%s; focus went back to it.", how, clip, plain), nil
+	}
+	r, err := contextMenuEdit(b, menuEditCommands[act], echo)
+	if err != nil {
+		return "", err
+	}
+	changed := r.After != r.Before
+	if bar && !r.Field && !r.Moved && act != ctxSelectAll {
+		// The menu bar's item is enabled with no field focused: the command
+		// has nothing to act on.
+		return how + "; focus isn't in an editable field, so nothing changed; focus stayed where it was in the page.", nil
+	}
+	var did string
+	switch act {
+	case ctxCut:
+		a2, unlock2 := omniboxLock(b)
+		got := a2.nvda.clipboard
+		unlock2()
+		if r.Cancelled {
+			did = "but the page cancelled the cut event, so Chrome cut nothing itself (the clipboard holds what the page put there, if anything)"
+			if r.After != r.Before {
+				did += fmt.Sprintf("; the field holds %q now", r.After)
+			}
+		} else {
+			did = fmt.Sprintf("which cut %q to the clipboard (it holds %q), leaving the field holding %q", r.Text, got, r.After)
+		}
+	case ctxDelete:
+		if changed {
+			did = fmt.Sprintf("which deleted %q, leaving the field holding %q", r.Text, r.After)
+		} else {
+			did = "but nothing was deleted, so nothing changed"
+		}
+	case ctxUndo, ctxRedo:
+		verb := map[chromeMenuAction]string{ctxUndo: "undid", ctxRedo: "redid"}[act]
+		switch {
+		case r.Moved:
+			did = fmt.Sprintf("which %s an edit in another field, as the frame's edit history does: focus moved to it, and it holds %q now", verb, r.After)
+		case changed:
+			did = fmt.Sprintf("which %s the field's last %sedit: the field holds %q now", verb, map[chromeMenuAction]string{ctxUndo: "", ctxRedo: "undone "}[act], r.After)
+		default:
+			did = fmt.Sprintf("but the field had nothing to %s, so nothing changed", strings.ToLower(name))
+		}
+	default:
+		if bar && !r.Field {
+			// The menu bar's Select All outside a field: the page's text.
+			return how + ", which selected all of the page's text; focus stayed where it was in the page.", nil
+		}
+		did = fmt.Sprintf("which selected all of the field's text (%q)", r.After)
+	}
+	if r.Moved {
+		return fmt.Sprintf("%s, %s.", how, did), nil
+	}
+	return fmt.Sprintf("%s, %s; focus went back to the field.", how, did), nil
 }
 
 // contextMenuCopy is the menu's Copy: the page's copy command run as Chrome's
@@ -2069,25 +2162,35 @@ const copySelectionJS = `(() => {
 // contextMenuPaste is the menu's Paste: a paste event with the clipboard's
 // text at the focused element, then, unless the page cancelled it, the text
 // inserted as Chrome's paste inserts it (beforeinput and input fire).
-// It reports whether the text went in.
-func contextMenuPaste(b *Browser, text string) (bool, error) {
+// It reports whether the page let the paste through (it didn't cancel it)
+// and whether focus was in an editable field. Nothing is inserted outside a
+// field, or when the clipboard holds no text (Chrome's paste then changes
+// nothing, and InsertText("") would delete the selection).
+func contextMenuPaste(b *Browser, text string) (pasted, editable bool, err error) {
 	v, err := b.active.Evaluate(pasteEventJS, text)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	if ok, _ := v.(bool); !ok {
-		return false, nil
+	m, _ := v.(map[string]any)
+	ok, _ := m["ok"].(bool)
+	editable, _ = m["editable"].(bool)
+	if !ok {
+		return false, editable, nil
 	}
-	return true, b.active.Keyboard().InsertText(text)
+	if text == "" || !editable {
+		return true, editable, nil
+	}
+	return true, editable, b.active.Keyboard().InsertText(text)
 }
 
 const pasteEventJS = `(text) => {
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
-  if (!el) return false;
+  if (!el) return { ok: false, editable: false };
+  const editable = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || !!el.isContentEditable;
   const dt = new DataTransfer();
   dt.setData('text/plain', text);
-  return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true, composed: true }));
+  return { ok: el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true, composed: true })), editable };
 }`
 
 // contextEdit is what an editing command the menu ran did: the selection it
@@ -2099,20 +2202,23 @@ type contextEdit struct {
 	After  string `json:"after"`
 	// Cancelled: the page cancelled the cut event. Moved: the command moved
 	// focus to another field (undo and redo act frame-wide), whose text is
-	// After.
+	// After. Field: focus was in an editable field.
 	Cancelled bool `json:"cancelled"`
 	Moved     bool `json:"moved"`
+	Field     bool `json:"field"`
 }
 
-// contextMenuEdit is the menu's Cut, Undo, Redo or Select all (cmd: "cut",
-// "undo", "redo", "selectAll"): Chrome's editing command run on the focused
-// field as WebContents::Cut, Undo, Redo and SelectAll run it, as their keys
-// do. Cut fires a trusted cut event the page can cancel, then, unless it
-// did, puts the selection on the clipboard (which the announcer records, as
-// for Copy) and deletes it. The selection and text changes reach NVDA as
-// the field's usual editing events. It runs with a user gesture, as the
-// menu's click is one (execCommand('cut') needs it).
-func contextMenuEdit(b *Browser, cmd string) (contextEdit, error) {
+// contextMenuEdit is the menu's Cut, Undo, Redo, Select all or the Mac menu
+// bar's Delete (cmd: "cut", "undo", "redo", "selectAll", "delete"): Chrome's
+// editing command run on the focused field as WebContents::Cut, Undo, Redo,
+// SelectAll and Delete run it, as their keys do. Cut fires a trusted cut
+// event the page can cancel, then, unless it did, puts the selection on the
+// clipboard (which the announcer records, as for Copy) and deletes it. The
+// selection and text changes reach NVDA as the field's usual editing
+// events. It runs with a user gesture, as the menu's click is one
+// (execCommand('cut') needs it). echo (nil for none) runs once the command
+// did, before the announcer reads what the page queued (voMenuEditEcho).
+func contextMenuEdit(b *Browser, cmd string, echo func()) (contextEdit, error) {
 	var out struct {
 		Result struct {
 			Value contextEdit `json:"value"`
@@ -2137,6 +2243,9 @@ func contextMenuEdit(b *Browser, cmd string) (contextEdit, error) {
 		_ = json.Unmarshal(raw, &out)
 	}
 	r := out.Result.Value
+	if echo != nil {
+		echo()
+	}
 	processAnnouncements(b.announcer) // the clipboard entry the cut event queued, the field's changes
 	if cmd == "cut" && !r.OK && !r.Cancelled && r.After != r.Before {
 		// The cut command didn't run, the fallback deleted the selection: it
@@ -2171,6 +2280,13 @@ const editCommandJS = `(cmd) => {
   if (!text && !plain) text = String(getSelection() || '');
   const before = valueOf(el);
   const first = el;
+  const field = plain || !!(el && el.isContentEditable);
+  // Delete (AppKit's delete:) deletes the selection alone: with none it is
+  // disabled, and does nothing.
+  if (cmd === 'delete' && !text) return { ok: false, text, before, after: before, cancelled: false, moved: false, field };
+  // Cut and Delete need an editable field in focus: a blurred field's
+  // leftover selection is not one.
+  if ((cmd === 'cut' || cmd === 'delete') && !field) return { ok: false, text, before, after: before, cancelled: false, moved: false, field };
   let cancelled = false;
   const onCut = (ev) => { if (ev.defaultPrevented) cancelled = true; };
   window.addEventListener('cut', onCut);
@@ -2190,7 +2306,7 @@ const editCommandJS = `(cmd) => {
   // another field and moved focus there.
   const now = focused();
   const moved = now !== first;
-  return { ok, text, before: moved ? '' : before, after: valueOf(now), cancelled, moved };
+  return { ok, text, before: moved ? '' : before, after: valueOf(now), cancelled, moved, field };
 }`
 
 // --- The Mac's menu, for VoiceOver ---

@@ -85,6 +85,46 @@ func TestVoiceOverMenuBarItems(t *testing.T) {
 	if m.enabled[3] {
 		t.Error("Reopen Closed Tab enabled with no closed tab")
 	}
+
+	// The Edit menu's editing items run the context menu's commands, with
+	// AppKit's key equivalents (Delete has none).
+	edit := menu("Edit")
+	var editTitles []string
+	for _, it := range edit[:8] {
+		editTitles = append(editTitles, it.mac)
+	}
+	if want := []string{"Undo", "Redo", "Cut", "Copy", "Paste", "Paste and Match Style", "Delete", "Select All"}; !slices.Equal(editTitles, want) {
+		t.Errorf("Edit %q, want %q", editTitles, want)
+	}
+	for _, c := range []struct {
+		item, key string
+		act       chromeMenuAction
+	}{
+		{"Undo", "⌘Z", ctxUndo},
+		{"Redo", "⇧⌘Z", ctxRedo},
+		{"Cut", "⌘X", ctxCut},
+		{"Copy", "⌘C", ctxCopy},
+		{"Paste", "⌘V", ctxPaste},
+		{"Paste and Match Style", "⇧⌘V", ctxPastePlain},
+		{"Delete", "", ctxDelete},
+		{"Select All", "⌘A", ctxSelectAll},
+	} {
+		it := find(edit, c.item)
+		if it.macKey != c.key || it.act != c.act || it.cmd != 0 || it.what != "" || !menuEdits(it.act) {
+			t.Errorf("Edit > %s: key %q, act %v, cmd %v, what %q; want %q, %v", c.item, it.macKey, it.act, it.cmd, it.what, c.key, c.act)
+		}
+	}
+	// All eight are enabled whatever the focus, selection or clipboard, as
+	// Chrome leaves them with the page focused; the menu opens on Undo.
+	m = newMacMenu(&macMenuBar{}, ctxMenuBarMenu, edit, nil, "")
+	for i, it := range m.items[:8] {
+		if !m.enabled[i] {
+			t.Errorf("Edit > %s is dimmed", it.mac)
+		}
+	}
+	if m.items[m.sel].mac != "Undo" {
+		t.Errorf("Edit opens on %q", m.items[m.sel].mac)
+	}
 }
 
 // VoiceOver reads an item's title, its key equivalent, its role and
@@ -102,6 +142,16 @@ func TestVoiceOverMenuBarSpeech(t *testing.T) {
 	m := newMacMenu(&macMenuBar{}, ctxMenuBarMenu, edit.subItems, nil, "")
 	if got, want := voChromeMenuItemSpeech(m), []string{"Undo", "Command-Z", "menu item"}; !slices.Equal(got, want) {
 		t.Errorf("Undo: %q, want %q", got, want)
+	}
+	for title, want := range map[string][]string{
+		"Paste and Match Style": {"Paste and Match Style", "Shift-Command-V", "menu item"},
+		"Delete":                {"Delete", "menu item"},
+		"Select All":            {"Select All", "Command-A", "menu item"},
+	} {
+		m.sel = slices.IndexFunc(m.items, func(it chromeMenuItem) bool { return it.mac == title })
+		if got := voChromeMenuItemSpeech(m); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", title, got, want)
+		}
 	}
 	m.sel = slices.IndexFunc(m.items, func(it chromeMenuItem) bool { return it.mac == "Find" })
 	if got, want := voChromeMenuItemSpeech(m), []string{"Find", "menu item", "submenu"}; !slices.Equal(got, want) {

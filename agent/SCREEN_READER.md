@@ -564,8 +564,10 @@ page doesn't cancel it, opens Chrome's Mac menu for that item: VoiceOver says
 shortcuts). ArrowUp / ArrowDown move (wrapping), letters typed close
 together, or in one `type` action, select the first enabled item starting
 with them, Return or Space chooses, Escape closes; NVDA hears only what the
-chosen item does. In this Mac menu Print…, Undo, Redo, Cut, Paste and Match
-Style and Select All say they aren't simulated. On a pop-up button (aria-haspopup) or a native <select>,
+chosen item does. The Mac menu's items work as the Windows menu's: Print…
+opens the print preview, and a field's Undo, Redo, Cut, Copy, Paste, Paste and
+Match Style and Select All edit it, focus staying there, VoiceOver echoing the
+change as after Command+Z, X, V or A. On a pop-up button (aria-haspopup) or a native <select>,
 VO+Shift+M instead presses it, as VO+Space does: no contextmenu event, no
 Chrome menu; the <select> opens its menu ("menu", "3 items", the selected
 option, "checkmark"), the button is clicked. A disabled <select> is pressed
@@ -630,7 +632,11 @@ opens a submenu and ArrowLeft closes it, Return, Space or VO+Space chooses,
 Escape closes the menu and Escape again leaves the menu bar. New Tab, Reopen
 Closed Tab, Open Location…, Close Tab, Print…, Find…, Find Next, Find Previous,
 Reload This Page, Home, Back, Forward, Select Next Tab and Select Previous
-Tab work as their keys do; the other items say they aren't simulated. NVDA
+Tab work as their keys do, and so do the Edit menu's Undo, Redo, Cut, Copy,
+Paste, Paste and Match Style, Delete and Select All on the focused field
+(all enabled, as in Chrome, whatever the focus, selection or clipboard; with
+nothing to act on the result says nothing changed), VoiceOver echoing the change; the
+other items say they aren't simulated. NVDA
 and the page get none of the keys while the menu bar is open. VO+M pressed
 again right away (VO+M+M) goes to the status menus, which leave the browser.
 

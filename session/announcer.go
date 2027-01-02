@@ -116,6 +116,9 @@ type announcer struct {
 	// baseline of its echo of a change no key made (voScriptEdit). Nil once
 	// focus moved or was lost.
 	voHeardText *voHeardField
+	// voScriptEchoes counts the echoes voScriptEdit spoke, so a Mac menu's
+	// editing command echoes its change once (voMenuEditEcho).
+	voScriptEchoes int
 	// hint is VoiceOver's hint for the item its cursor landed on last, waiting
 	// for VoiceOver's pause (hints.go); hintsOff is the preset's
 	// VoiceOverHintsOff, instructionsOff its VoiceOverInstructionsOff,

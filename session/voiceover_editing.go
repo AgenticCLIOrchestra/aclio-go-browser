@@ -358,6 +358,7 @@ func voScriptEdit(a *announcer, data string) {
 		}
 	}
 	sayVO(a, voEchoInText(a, voiceOverScriptEcho(voSpeechOf(a), before, now.fieldCaret), old, now.Text)...)
+	a.voScriptEchoes++
 }
 
 // voUTF16Len is the length of r in UTF-16 code units, which Chromium counts.
