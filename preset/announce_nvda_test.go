@@ -37,7 +37,7 @@ func TestAnnounceNVDARoles(t *testing.T) {
 		// A plain <div contenteditable>: Chromium's IA2_ROLE_SECTION, editable
 		// and multi line (NVDA's test_i7562: "section  multi line  editable"),
 		// "blank" when empty (the session reads its line instead).
-		{&FocusedElement{Role: ptr("generic"), AXState: AXState{Editable: true, SingleLine: true}}, []string{"section", "editable", "blank"}},
+		{&FocusedElement{Role: ptr("generic"), Aria: map[string]string{"aria-multiline": "false"}, AXState: AXState{Editable: true}}, []string{"section", "editable", "blank"}},
 		{&FocusedElement{Role: ptr("generic"), AXState: AXState{Editable: true}}, []string{"section", "multi line", "editable", "blank"}},
 		{&FocusedElement{Role: ptr("generic"), Name: ptr("Notes"), AXState: AXState{Editable: true}}, []string{"Notes", "section", "multi line", "editable", "blank"}},
 		{&FocusedElement{Role: ptr("button"), Name: ptr("Menu"), AXState: AXState{HasPopup: ptr("menu"), Expanded: ptr(true)}}, []string{"Menu", "menu button", "expanded", "subMenu"}},

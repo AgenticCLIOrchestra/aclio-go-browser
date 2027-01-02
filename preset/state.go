@@ -495,7 +495,6 @@ type AXState struct {
 	Busy            bool     `json:"busy,omitempty"`            // aria-busy: being updated
 	Modal           bool     `json:"modal,omitempty"`           // modal dialogs
 	Multiline       bool     `json:"multiline,omitempty"`       // a multi-line text field (a <textarea>, …)
-	SingleLine      bool     `json:"singleline,omitempty"`      // CDP reports multiline false (aria-multiline="false")
 	Editable        bool     `json:"editable,omitempty"`        // takes typed text (a text field, a contenteditable, an editable combo box)
 	Protected       bool     `json:"protected,omitempty"`       // a password field
 	Visited         bool     `json:"visited,omitempty"`         // a link to a page this tab has been to
