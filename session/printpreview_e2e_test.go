@@ -18,7 +18,8 @@ import (
 // Destination box as a pop-up button), VO+ArrowLeft / VO+ArrowRight go over
 // it, Escape or Enter on Cancel or Print close it, and both readers say focus
 // coming back to the page. A page cancelling Control+P's or Command+P's
-// keydown keeps it closed.
+// keydown keeps it closed, but not Print... in Windows' context and app
+// menus, which open it the same.
 func TestE2EPrintDialog(t *testing.T) {
 	e2e(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -161,6 +162,38 @@ func TestE2EPrintDialog(t *testing.T) {
 			t.Errorf("%s cancelled: NVDA %q, VoiceOver %q, results %q", k, nvda, vo, results)
 		}
 	}
+
+	// Windows' menus: Print... in the page's context menu (Shift+F10) and
+	// the app menu (Alt+F) opens it, no key reaching the page (which still
+	// cancels Control+P), both readers saying it as after Control+P, VoiceOver
+	// nothing of the menu; Escape brings focus back to the button.
+	focusBack := []string{"Invoice", "document", "main landmark", "Print invoice", "button"}
+	for _, c := range []struct {
+		key, how string
+		item     []string
+	}{
+		{"Shift+F10", "Chrome's context menu: chose Print...", []string{"Back Alt plus Left Arrow", "b"}},
+		{"Alt+F", "Chrome's app menu: chose Print...", []string{"New tab Ctrl plus T", "t"}},
+	} {
+		if nvda, vo, _ := browseStep(t, b, press(c.key)); !slices.Equal(nvda, c.item) || len(vo) != 0 || !chromeMenuOpen(b) {
+			t.Fatalf("%s: NVDA %q, VoiceOver %q, menu %v", c.key, nvda, vo, chromeMenuOpen(b))
+		}
+		open(c.how, press("p"))
+		if _, _, results := browseStep(t, b); len(results) != 0 {
+			t.Errorf("%s: more results %q", c.how, results)
+		}
+		nvda, vo, results = browseStep(t, b, press("Escape"))
+		closed(c.how + ", Escape")
+		if !slices.Equal(nvda, focusBack) || !slices.Equal(vo, voBack) || len(results) != 1 || !strings.Contains(results[0], "without printing") {
+			t.Errorf("%s, Escape: NVDA %q, VoiceOver %q, results %q", c.how, nvda, vo, results)
+		}
+	}
+	_, _, results = browseStep(t, b, press("Shift+F10"), press("p"))
+	if len(results) != 2 || !strings.HasPrefix(results[1], "Chrome's context menu: chose Print..., and Chrome opened its print preview") {
+		t.Errorf("the context menu's Print...: results %q", results)
+	}
+	browseStep(t, b, press("Escape"))
+	closed("Escape")
 
 	// A click opens it too; VoiceOver's hint for the frozen page is dropped.
 	open("click on Print invoice", click("#p"))

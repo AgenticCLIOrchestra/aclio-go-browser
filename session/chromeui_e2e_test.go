@@ -30,6 +30,10 @@ func chromeUIServer(t *testing.T) *httptest.Server {
 <p>Crab apples.</p>`)
 		case "/field":
 			fmt.Fprint(w, `<!doctype html><title>Field</title><input value="x" aria-label="Name"><p>banana</p><p>banana split</p>`)
+		case "/edit":
+			fmt.Fprint(w, `<!doctype html><title>Edit</title><p>Intro</p><input aria-label="Name" value="apple pie">`)
+		case "/edit2":
+			fmt.Fprint(w, `<!doctype html><title>Edit2</title><input id="a" aria-label="First"><input id="b" aria-label="Second">`)
 		case "/menu":
 			fmt.Fprint(w, `<!doctype html><title>Menus</title>
 <p>Intro</p>
@@ -228,10 +232,13 @@ func TestE2EChromeFindBar(t *testing.T) {
 // it, NVDA hearing focus come back to the document, browse mode kept; the
 // Applications key and Open link in new tab open the link in a background
 // tab; a page that cancels contextmenu gets no menu, its own reaction heard.
+// The page's Print... opens the print preview, both readers saying it as
+// after Control+P; a text field's Cut, Paste, Select all and Undo edit it.
 // VoiceOver hears none of Chrome's menu.
 func TestE2EChromeContextMenu(t *testing.T) {
 	e2e(t)
-	b := openAnnouncing(t, chromeUIServer(t), "/menu")
+	srv := chromeUIServer(t)
+	b := openAnnouncing(t, srv, "/menu")
 	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
 	step := func(what string, want []string, as ...action.Action) []string {
 		t.Helper()
@@ -282,6 +289,108 @@ func TestE2EChromeContextMenu(t *testing.T) {
 	if strings.Join(nvda, "|") != "Own menu" {
 		t.Errorf("Shift+F10 on the button: NVDA %q, want the page's own status", nvda)
 	}
+
+	// The page's menu: Print... opens the print preview, NVDA and
+	// VoiceOver saying it as after Control+P; Escape closes it, focus back
+	// in the document.
+	opened := []string{"Print", "dialog", "Print", "button"}
+	browseStep(t, b, js(`document.activeElement.blur()`), press("Control+Home")) // off the button: the page's menu
+	step("Shift+F10 on the page", []string{"Back Alt plus Left Arrow", "b"}, press("Shift+F10"))
+	nvda, vo, results := browseStep(t, b, press("p"))
+	if !slices.Equal(nvda, opened) || len(vo) < 4 || !slices.Equal(vo[:4], opened) || !dialogOpen(gateOf(b)) || chromeMenuOpen(b) {
+		t.Errorf("Print...: NVDA %q, VoiceOver %q, want both %q; dialog %v", nvda, vo, opened, dialogOpen(gateOf(b)))
+	}
+	if len(results) != 1 || !strings.HasPrefix(results[0], "Chrome's context menu: chose Print..., and Chrome opened its print preview") {
+		t.Errorf("Print...: results %q", results)
+	}
+	if nvda, _, _ := browseStep(t, b, press("Escape")); dialogOpen(gateOf(b)) || len(nvda) < 2 || nvda[0] != "Menus" || nvda[1] != "document" {
+		t.Errorf("Escape from the print preview: NVDA %q, dialog %v", nvda, dialogOpen(gateOf(b)))
+	}
+
+	// A text field's menu, in focus mode: Cut takes the selection out and
+	// puts it on the clipboard (NVDA+C reads it, Paste gives it back),
+	// Select all selects the field, Undo brings back the cut text. NVDA
+	// hears focus come back to the field, then the change as after the
+	// keys ("selection removed" as after Control+X).
+	e := openAnnouncing(t, srv, "/edit")
+	browseStep(t, e, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	field := func() string {
+		t.Helper()
+		v, err := e.active.Evaluate(`() => { const f = document.querySelector('input'); return f.value + '|' + f.value.slice(f.selectionStart, f.selectionEnd); }`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.(string)
+	}
+	back := []string{"Edit", "document", "Name", "edit"}
+	for _, c := range []struct {
+		what, key string
+		nvda      []string
+		field     string // its text, then its selection
+		result    string
+	}{
+		{"Cut", "t", append(back, "selected apple pie", "selection removed"), "|", `chose Cut, which cut "apple pie" to the clipboard`},
+		{"Paste", "p", append(back, "blank"), "apple pie|", `chose Paste, which inserted "apple pie"`},
+		{"Select all", "a", append(back, "apple pie", "apple pie selected"), "apple pie|apple pie", `chose Select all, which selected all of the field's text ("apple pie")`},
+		// The field as NVDA says focus coming back to it is what it last
+		// noted of it (as after Escape), then "selection removed".
+		{"Cut again", "t", nil, "|", `chose Cut, which cut "apple pie"`},
+		{"Undo", "u", append(back, "blank", "apple pie selected"), "apple pie|apple pie", `chose Undo, which undid the field's last edit: the field holds "apple pie" now`},
+	} {
+		if nvda, _, _ := browseStep(t, e, press("Shift+F10")); !slices.Equal(nvda, []string{"Emoji", "e"}) || !chromeMenuOpen(e) {
+			t.Fatalf("%s: Shift+F10 in the field: NVDA %q", c.what, nvda)
+		}
+		nvda, _, results := browseStep(t, e, press(c.key))
+		if c.nvda == nil && (len(nvda) < 5 || !slices.Equal(nvda[:4], back) || nvda[len(nvda)-1] != "selection removed") || c.nvda != nil && !slices.Equal(nvda, c.nvda) || chromeMenuOpen(e) {
+			t.Errorf("%s: NVDA %q, want %q", c.what, nvda, c.nvda)
+		}
+		if got := field(); got != c.field {
+			t.Errorf("%s: the field holds %q, want %q", c.what, got, c.field)
+		}
+		if len(results) != 1 || !strings.Contains(results[0], c.result) || !strings.Contains(results[0], "focus went back") {
+			t.Errorf("%s: results %q", c.what, results)
+		}
+		if c.what == "Cut" {
+			if e.nvda.clipboard != "apple pie" {
+				t.Errorf("Cut: the clipboard holds %q", e.nvda.clipboard)
+			}
+			if nvda, _, _ := browseStep(t, e, press("NVDA+c")); !slices.Equal(nvda, []string{"apple pie"}) {
+				t.Errorf("NVDA+C after Cut: NVDA %q", nvda)
+			}
+		}
+	}
+	if v, _ := e.active.Evaluate(`() => document.activeElement === document.querySelector('input')`); v != true {
+		t.Error("focus left the field")
+	}
+	// A page cancelling the cut event keeps its text.
+	browseStep(t, e, js(`document.querySelector('input').addEventListener('cut', (ev) => ev.preventDefault())`))
+	browseStep(t, e, press("Shift+F10"))
+	_, _, results = browseStep(t, e, press("t"))
+	if got := field(); got != "apple pie|apple pie" || len(results) != 1 || !strings.Contains(results[0], "the page cancelled the cut event") {
+		t.Errorf("Cut, cancelled: the field holds %q, results %q", got, results)
+	}
+	// A page that cancels the cut, writes its own data and clears the field:
+	// the recorded clipboard holds the page's data.
+	browseStep(t, e, js(`const f = document.querySelector('input'); f.addEventListener('cut', (ev) => { ev.clipboardData.setData('text/plain', 'OWN'); f.value = ''; })`))
+	browseStep(t, e, press("Shift+F10"))
+	_, _, results = browseStep(t, e, press("t"))
+	if got := field(); !strings.HasPrefix(got, "|") || e.nvda.clipboard != "OWN" || len(results) != 1 || !strings.Contains(results[0], "the page cancelled the cut event") || !strings.Contains(results[0], `the field holds "" now`) {
+		t.Errorf("Cut, cancelled and rewritten: the field holds %q, clipboard %q, results %q", got, e.nvda.clipboard, results)
+	}
+
+	// Undo chosen in another field than the one that was edited acts on the
+	// edited one: focus moves to it.
+	two := openAnnouncing(t, srv, "/edit2")
+	browseStep(t, two, nvdaMode(action.NVDAModeFocus), press("Tab"), press("x"), press("y"), press("Tab"))
+	browseStep(t, two, press("Shift+F10"))
+	_, _, results = browseStep(t, two, press("u"))
+	v, err := two.active.Evaluate(`() => document.activeElement.id + '|' + document.getElementById('a').value`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v != "a|" || len(results) != 1 || !strings.Contains(results[0], "undid an edit in another field") || strings.Contains(results[0], "focus went back to the field") {
+		t.Errorf("Undo in another field: state %v, results %q", v, results)
+	}
 }
 
 // Chrome's toolbar and app menu (chromeui.go), Windows' keys: F10 focuses the
@@ -292,8 +401,9 @@ func TestE2EChromeContextMenu(t *testing.T) {
 // too, the arrows and Tab move between its controls (the address bar among
 // them), object navigation finds them in Chrome's tool bar; Alt+F and Alt+E
 // open the menu from the page, its History submenu and Find... work, New tab
-// opens a tab. The page gets none of the keys pressed in the toolbar or the
-// menu, and a page cancelling F10's keydown keeps Chrome from acting.
+// opens a tab, Print... the print preview. The page gets none of the keys
+// pressed in the toolbar or the menu, and a page cancelling F10's keydown
+// keeps Chrome from acting.
 // VoiceOver hears none of it.
 func TestE2EChromeAppMenu(t *testing.T) {
 	e2e(t)
@@ -416,6 +526,26 @@ func TestE2EChromeAppMenu(t *testing.T) {
 	browseStep(t, b, press("Control+W"))
 	if got := pageKeys(); !reflect.DeepEqual(got, []string{"Alt", "Shift", "Alt", "T", "Alt", "F", "Alt", "E", "Alt", "F", "Alt", "F"}) {
 		t.Errorf("the page's keydowns: %q, want Alt, Shift+Alt+T, Alt+F, Alt+E, Alt+F twice alone", got)
+	}
+
+	// Print... (its mnemonic): the menu closes and Chrome's print preview
+	// opens, NVDA and VoiceOver saying it as after Control+P; the page gets
+	// no key of it. Escape closes it, focus back in the document.
+	opened := []string{"Print", "dialog", "Print", "button"}
+	step("Alt+F for Print...", newTab, press("Alt+F"))
+	nvda, vo, results := browseStep(t, b, press("p"))
+	if !slices.Equal(nvda, opened) || len(vo) < 4 || !slices.Equal(vo[:4], opened) || !dialogOpen(gateOf(b)) || chromeMenuOpen(b) {
+		t.Errorf("Print...: NVDA %q, VoiceOver %q, want both %q; dialog %v", nvda, vo, opened, dialogOpen(gateOf(b)))
+	}
+	if len(results) != 1 || !strings.HasPrefix(results[0], "Chrome's app menu: chose Print..., and Chrome opened its print preview") {
+		t.Errorf("Print...: results %q", results)
+	}
+	nvda, vo, _ = browseStep(t, b, press("Escape"))
+	if dialogOpen(gateOf(b)) || !slices.Equal(nvda, []string{"Menus", "document", "Intro"}) || len(vo) == 0 {
+		t.Errorf("Escape from the print preview: NVDA %q, VoiceOver %q, dialog %v", nvda, vo, dialogOpen(gateOf(b)))
+	}
+	if got := pageKeys(); !reflect.DeepEqual(got, []string{"Alt", "F"}) {
+		t.Errorf("the page's keydowns for Print...: %q, want Alt+F alone", got)
 	}
 
 	// A page that cancels F10's keydown keeps Chrome from acting.

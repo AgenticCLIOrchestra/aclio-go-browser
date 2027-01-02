@@ -260,6 +260,57 @@ func TestPrintPreview(t *testing.T) {
 		}
 	})
 
+	// Windows' app menu and page context menu: Print... asks for the print
+	// preview as Control+P does, with no key reaching the page, focus
+	// leaving the toolbar the app menu opened from. Opened, it is the same
+	// dialog, said the same by both readers, the result naming the menu.
+	t.Run("Windows menus", func(t *testing.T) {
+		controlP := func() []preset.Announcement {
+			a := &announcer{nvda: nvdaOf(&Browser{}), gate: newDialogGate()}
+			openPrintPreview(a, false)
+			return a.said
+		}()
+		for _, c := range []struct {
+			what string
+			open func(b *Browser)
+			how  string
+		}{
+			{"the app menu, from the toolbar", func(b *Browser) {
+				b.nvda.toolbar = &chromeToolbar{focus: tbAppMenu}
+				openAppMenu(b, "Enter")
+			}, "Chrome's app menu: chose Print..."},
+			{"the page's context menu", func(b *Browser) {
+				b.nvda.chromeMenu = newChromeMenu(contextMenuTarget{Kind: "page"}, false, false, false)
+			}, "Chrome's context menu: chose Print..."},
+		} {
+			b := &Browser{printPreview: true}
+			a := &announcer{nvda: nvdaOf(b), gate: newDialogGate(), vo: &voState{}}
+			b.announcer = a
+			c.open(b)
+			a.said = nil
+			if msg, err := chromeMenuKey(b, "p", nil); err != nil || *msg != "" || chromeMenuOpen(b) || nativeUIOpen(b.nvda) || b.printAsked != c.how {
+				t.Errorf("%s: %v, %v, menu %v, Chrome's UI %v, asked %q", c.what, msg, err, chromeMenuOpen(b), nativeUIOpen(b.nvda), b.printAsked)
+			}
+			if len(a.said) != 0 {
+				t.Errorf("%s: the menu closing said %v, want nothing before the dialog", c.what, a.said)
+			}
+			// printPreviewOpened opens it as for Control+P.
+			a.gate.print = true
+			jd := openPrintPreview(a, false)
+			if !reflect.DeepEqual(a.said, controlP) {
+				t.Errorf("%s: opening said %v, want Control+P's %v", c.what, a.said, controlP)
+			}
+			msg := printPreviewResult(jd, b.printAsked)
+			if !strings.HasPrefix(msg, c.how+", and Chrome opened its print preview, a modal \"Print\" dialog") || !strings.Contains(msg, "Printing itself isn't simulated") {
+				t.Errorf("%s: result %q", c.what, msg)
+			}
+			// Escape closes it, as after Control+P.
+			if _, _, closes, nvda, vo := press(a, jd, "Escape"); !closes || len(nvda) != 0 || len(vo) != 0 {
+				t.Errorf("%s: Escape closes %v, NVDA %q, VoiceOver %q", c.what, closes, nvda, vo)
+			}
+		}
+	})
+
 	// NVDA's feed in the dialog is unchanged by VoiceOver's: opening, Tab,
 	// NVDA+T and the closing keys say what they said before.
 	t.Run("NVDA's feed", func(t *testing.T) {
