@@ -29,7 +29,10 @@ func TestE2EBrowseLabels(t *testing.T) {
 		{"grouping", "Ship"},                           // a <legend>, read as text
 		{"Inside"},                                     // the grouping's text
 		{"out of grouping", "Pay", "grouping", "Card"}, // aria-label on a group
-		{"out of grouping", "table", "with 2 rows and 1 column", "Prices", "row 1", "column 1", "Item"},
+		// The summary is a text line of its own at the table's start
+		// (gecko_ia2.cpp), before the first row.
+		{"out of grouping", "table", "with 2 rows and 1 column", "Prices"},
+		{"row 1", "column 1", "Item"},
 	} {
 		if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, want) {
 			t.Errorf("ArrowDown: NVDA %q, want %q", nvda, want)

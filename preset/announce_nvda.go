@@ -1846,6 +1846,16 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 	// only on an EDITABLETEXT or an object that isn't focusable
 	// (_processPositiveStates). A native Windows dialog's combo box (Win32)
 	// has no IA2 states.
+	// A browse mode field with Chromium's click action (gecko_ia2's
+	// IAccessibleAction_click: State.CLICKABLE), kept with reportClickable
+	// for a role not clickable by itself (_processPositiveStates'
+	// clickableRoles): "Inbox  table  clickable  with 5 rows and 3 columns"
+	// (NVDA's test_ariaTreeGrid_browseMode). A layout field says it on its
+	// own instead (getTextInfoSpeech's inClickable, the session's
+	// clickableSpeech).
+	if e.inBuffer && e.clickable && set.ReportClickable && !slices.Contains(clickableRolesNVDA, r.kind) {
+		add(25, "clickable")
+	}
 	if st.Editable && !st.Win32 && ((r.kind == "DOCUMENT" && e.chromeRole == "RootWebArea") || r.kind == "COMBOBOX" || genericEditorNVDA(e, r)) {
 		add(26, "editable")
 	}
@@ -1917,3 +1927,8 @@ func gainedStatesNVDA(loc *nvdalocale.Locale, s NVDASettings, e, was element) []
 	}
 	return out
 }
+
+// clickableRolesNVDA are the roles NVDA doesn't say "clickable" for, being
+// clickable by themselves (controlTypes' clickableRoles).
+var clickableRolesNVDA = []string{"LINK", "BUTTON", "CHECKBOX", "RADIOBUTTON", "TOGGLEBUTTON", "MENUITEM", "TAB",
+	"SLIDER", "DOCUMENT", "CHECKMENUITEM", "RADIOMENUITEM"}

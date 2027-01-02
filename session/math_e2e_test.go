@@ -134,12 +134,15 @@ func TestE2EMath(t *testing.T) {
 		s, _ := v.(string)
 		return s
 	}
-	step("ArrowUp back to the math", []string{"x", "squared"}, press("ArrowUp"))
+	// The listeners make the math clickable (gecko_ia2's
+	// IAccessibleAction_click: State.CLICKABLE), which NVDA says among a math
+	// field's states, MATH not being one of controlTypes' clickableRoles.
+	step("ArrowUp back to the math", []string{"clickable", "x", "squared"}, press("ArrowUp"))
 	if results := step("Enter on <math>", []string{"math", "in base", "x"}, press("Enter")); len(results) != 1 || !strings.Contains(results[0], "started interacting with the math") || mathClicks() != "0" {
 		t.Errorf("Enter on <math>: results %q, clicks %s", results, mathClicks())
 	}
 	step("ArrowRight after Enter", []string{"in exponent", "2"}, press("ArrowRight"))
-	step("Escape after Enter", []string{"Math", "document", "x", "squared"}, press("Escape"))
+	step("Escape after Enter", []string{"Math", "document", "clickable", "x", "squared"}, press("Escape"))
 	step("Space on <math>", []string{"math", "in base", "x"}, press("Space"))
 	browseStep(t, b, press("Escape"))
 
@@ -230,7 +233,7 @@ func TestE2EMath(t *testing.T) {
 	if len(nvda) != 0 || !reflect.DeepEqual(vo, []string{"E equals m c squared", "math", "clickable", onPage("math")}) || imgClicks() != "emc" {
 		t.Errorf(`Enter on <img role="math">: NVDA %q, VoiceOver %q, clicks %q`, nvda, vo, imgClicks())
 	}
-	step(`ArrowDown to the <img role="math" data-mathml>`, []string{"graphic", "a over b"}, press("ArrowDown"))
+	step(`ArrowDown to the <img role="math" data-mathml>`, []string{"graphic", "clickable", "a over b"}, press("ArrowDown"))
 	nvda, vo, results := browseStep(t, b, press("Enter"))
 	if !reflect.DeepEqual(nvda, []string{"math", "in numerator", "a"}) || !reflect.DeepEqual(vo, []string{"a over b", "math", "clickable", onPage("math")}) || imgClicks() != "emc" || len(results) != 1 || !strings.Contains(results[0], "started interacting with the math") {
 		t.Errorf(`Enter on <img role="math" data-mathml>: NVDA %q, VoiceOver %q, clicks %q, results %q`, nvda, vo, imgClicks(), results)

@@ -2168,3 +2168,227 @@ func TestE2EPageOpensTabNVDA(t *testing.T) {
 		t.Errorf("mode in the window.open tab = %q, want focus", got)
 	}
 }
+
+// nvdaChromeDoc is the page NVDA's system tests wrap a chromeTests.py
+// sample in (ChromeLib._writeTestFile): a marker paragraph and the load
+// status before it, one after it, and no doctype.
+func nvdaChromeDoc(sample string) string {
+	return `<head><title>NVDA Browser Test Case</title></head>
+<body lang="en">
+<p>Before Test Case Marker</p>
+<p id="loadStatus">Test page load complete</p>
+` + sample + `
+<p>After Test Case Marker</p>
+</body>`
+}
+
+// openNVDAChrome serves sample as NVDA's test page at /, with the extra
+// pages (an iframe's source) as they are, and opens it in browse mode with
+// the cursor on "Test page load complete", where ChromeLib.prepareChrome
+// leaves it.
+func openNVDAChrome(t *testing.T, sample string, pages map[string]string) *Browser {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if p, ok := pages[r.URL.Path]; ok {
+			fmt.Fprint(w, p)
+			return
+		}
+		fmt.Fprint(w, nvdaChromeDoc(sample))
+	}))
+	t.Cleanup(srv.Close)
+	b := openAnnouncing(t, srv, "/")
+	setNVDAChromeSettings(b, nil)
+	if len(pages) > 0 {
+		time.Sleep(500 * time.Millisecond) // the frames' documents
+	}
+	browseStep(t, b, nvdaMode(action.NVDAModeBrowse), press("Control+Home"))
+	if nvda, _, _ := browseStep(t, b, press("ArrowDown")); !reflect.DeepEqual(nvda, []string{"Test page load complete"}) {
+		t.Fatalf("to the load status: NVDA %q", nvda)
+	}
+	return b
+}
+
+// setNVDAChromeSettings sets the settings NVDA's system tests run with
+// (nvdaSettingsFiles/standard-dontShowWelcomeDialog.ini: no mode sounds,
+// no link type, no Unicode normalization, no say all on page load, details
+// reported), then change's.
+func setNVDAChromeSettings(b *Browser, change func(*preset.NVDASettings)) {
+	s := preset.NVDADefaults()
+	s.PassThroughAudioIndication = false
+	s.ReportLinkType = false
+	s.UnicodeNormalization = false
+	s.AutoSayAllOnPageLoad = false
+	s.ReportDetails = true
+	if change != nil {
+		change(&s)
+	}
+	SetNVDASettings(b, &s)
+}
+
+// nvdaSpeech splits NVDA's system test speech, its items joined by two
+// spaces (SPEECH_SEP) and its utterances by a new line (SPEECH_CALL_SEP),
+// into the items announced one by one here. A blank item (the space
+// between two links, "A    link  B") isn't announced here.
+func nvdaSpeech(s string) []string {
+	var items []string
+	for _, it := range strings.Split(strings.ReplaceAll(s, "\n", "  "), "  ") {
+		if it = strings.TrimSpace(it); it != "" {
+			items = append(items, it)
+		}
+	}
+	return items
+}
+
+// nvdaChromeStep is one getSpeechAfterKey of chromeTests.py: the key and
+// the speech NVDA's test expects, as it writes it.
+type nvdaChromeStep struct {
+	key, want string
+}
+
+// runNVDAChrome presses each step's key and compares NVDA's speech with
+// the test's, item by item.
+func runNVDAChrome(t *testing.T, b *Browser, name string, steps []nvdaChromeStep) {
+	t.Helper()
+	for _, s := range steps {
+		if nvda, _, _ := browseStep(t, b, press(s.key)); !reflect.DeepEqual(nvda, nvdaSpeech(s.want)) {
+			t.Errorf("%s, %s: NVDA %q, want %q", name, s.key, nvda, nvdaSpeech(s.want))
+		}
+	}
+}
+
+// NVDA's test_pr11606 (chromeTests.py): at the end of a link ending a list
+// item in a contenteditable, the line read is that item's, not the next.
+func TestE2ENVDAChrome_pr11606(t *testing.T) {
+	e2e(t)
+	b := openNVDAChrome(t, `
+<div contenteditable="true">
+	<ul>
+		<li><a href="#">A</a> <a href="#">B</a></li>
+		<li>C D</li>
+	</ul>
+</div>`, nil)
+	runNVDAChrome(t, b, "pr11606", []nvdaChromeStep{
+		{"NVDA+Space", "Focus mode"},
+		{"Tab", "section  multi line  editable  list  bullet  link  A    link  B"},
+		{"ArrowRight", "out of link\nspace"},
+		{"End", "blank"},
+		{"NVDA+ArrowUp", "bullet  link  A    link  B"},
+	})
+}
+
+// nvdaChromeCheckboxExample is the W3C ARIA Authoring Practices' two state
+// check box example (checkbox/examples/checkbox.html), which NVDA's
+// test_ariaCheckbox_browseMode loads in a frame from its
+// w3c-aria-practices submodule: its main heading, then a group of check
+// boxes labelled by the heading before it.
+const nvdaChromeCheckboxExample = `<!doctype html><html lang="en"><head><title>Checkbox Example (Two State)</title></head><body>
+<main>
+<h1>Checkbox Example (Two State)</h1>
+<section>
+<h2 id="ex_label">Example</h2>
+<div id="ex1">
+	<h3 id="id-group-label">Sandwich Condiments</h3>
+	<div role="group" aria-labelledby="id-group-label">
+		<ul class="checkboxes">
+			<li><div role="checkbox" aria-checked="false" tabindex="0">Lettuce</div></li>
+			<li><div role="checkbox" aria-checked="false" tabindex="0">Tomato</div></li>
+			<li><div role="checkbox" aria-checked="false" tabindex="0">Mustard</div></li>
+			<li><div role="checkbox" aria-checked="false" tabindex="0">Sprouts</div></li>
+		</ul>
+	</div>
+</div>
+</section>
+</main>
+</body></html>`
+
+// NVDA's test_ariaCheckbox_browseMode (chromeTests.py): X from the
+// example's heading to an ARIA check box in a labelled group's list.
+func TestE2ENVDAChrome_ariaCheckbox_browseMode(t *testing.T) {
+	e2e(t)
+	b := openNVDAChrome(t, `<iframe src="/checkbox.html"></iframe>`, map[string]string{"/checkbox.html": nvdaChromeCheckboxExample})
+	runNVDAChrome(t, b, "ariaCheckbox", []nvdaChromeStep{
+		{"h", "frame  main landmark  Checkbox Example (Two State)  heading  level 1"},
+		{"x", "Sandwich Condiments  grouping  list  with 4 items  Lettuce  check box  not checked"},
+	})
+}
+
+// nvdaChromeSwitchExample is the W3C ARIA Authoring Practices' switch
+// example (switch/examples/switch.html), which NVDA's test_ARIASwitchRole
+// loads in a frame: a div with role="switch", toggled by click, Space or
+// Enter, its on and off texts hidden.
+const nvdaChromeSwitchExample = `<!doctype html><html lang="en"><head><title>Switch Example</title></head><body>
+<main>
+<h1>Switch Example</h1>
+<section>
+<h2 id="about">About This Example</h2>
+<p>This example illustrates implementing the switch pattern with a div element.</p>
+</section>
+<section>
+<h2 id="ex_label">Example</h2>
+<div id="ex1">
+	<div role="switch" aria-checked="false" tabindex="0">
+		<span class="label">Notifications</span>
+		<span class="switch"><span></span></span>
+		<span class="on" aria-hidden="true">On</span>
+		<span class="off" aria-hidden="true">Off</span>
+	</div>
+</div>
+</section>
+</main>
+<script>
+	const sw = document.querySelector('[role="switch"]');
+	const toggle = () => sw.setAttribute('aria-checked', sw.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+	sw.addEventListener('click', toggle);
+	sw.addEventListener('keydown', e => {
+		if (e.key === ' ' || e.key === 'Enter') {
+			e.preventDefault();
+			toggle();
+		}
+	});
+</script>
+</body></html>`
+
+// NVDA's test_ARIASwitchRole (chromeTests.py): an ARIA switch's role and
+// state by focus, by line and with NVDA+Tab, toggled on and off.
+func TestE2ENVDAChrome_ARIASwitchRole(t *testing.T) {
+	e2e(t)
+	b := openNVDAChrome(t, `<iframe src="/switch.html"></iframe>`, map[string]string{"/switch.html": nvdaChromeSwitchExample})
+	browseStep(t, b, press("2"))
+	runNVDAChrome(t, b, "ARIASwitchRole", []nvdaChromeStep{
+		{"2", "Example  heading  level 2"},
+		{"Tab", "Notifications  switch  off"},
+		{"Numpad8", "switch  off  Notifications"},
+		{"NVDA+Tab", "Notifications  switch  focused  off"},
+		{"Space", "on"},
+		{"Numpad8", "switch  on  Notifications"},
+		{"NVDA+Tab", "Notifications  switch  focused  on"},
+		{"Space", "off"},
+		{"Numpad8", "switch  off  Notifications"},
+		{"NVDA+Tab", "Notifications  switch  focused  off"},
+	})
+}
+
+// NVDA's test_nativeSelectionMode_focusModeCaretMovement (chromeTests.py,
+// #19075): with native selection mode on, the caret moves in focus mode,
+// each line read with its fields.
+func TestE2ENVDAChrome_nativeSelectionMode_focusModeCaretMovement(t *testing.T) {
+	e2e(t)
+	b := openNVDAChrome(t, `
+<div contenteditable="true">
+	<p>before</p>
+	<ul>
+		<li>frogs</li>
+		<li>birds</li>
+	</ul>
+	<p>after</p>
+</div>`, nil)
+	runNVDAChrome(t, b, "nativeSelectionMode", []nvdaChromeStep{
+		{"NVDA+Shift+F10", "Native app selection mode enabled"},
+		{"NVDA+Space", "Focus mode"},
+		{"Tab", "section  multi line  editable  before"},
+		{"ArrowDown", "list  bullet  frogs"},
+		{"ArrowDown", "bullet  birds"},
+		{"ArrowDown", "out of list  after"},
+	})
+}

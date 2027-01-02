@@ -62,6 +62,13 @@ type BrowseField struct {
 	// a <label>, <legend> or aria-labelledby target, Chromium's labelled-by
 	// relation) is rendered and has text, so the reader meets it as text.
 	LabelVisible bool
+	// LabelledByContent is set when an explicit name comes from an element
+	// inside the field (its first labelled-by target: an aria-labelledby
+	// pointing into it), NVDA's labelledByContent (gecko_ia2.cpp): its
+	// buffer then leaves the name unsaid where the field says it with its
+	// role (speech.py getControlFieldSpeech's general case), since its
+	// content says it.
+	LabelledByContent bool
 	// Cell is where a table cell is in its table, nil for anything else and
 	// for a cell outside a table with rows and columns.
 	Cell *BrowseTableCell
@@ -147,7 +154,7 @@ const (
 // with its own (Canvas: a graphic, or with fallback content a canvas) and a
 // <dl> with its own (DescriptionList, NVDA's list).
 func browseElement(f BrowseField) element {
-	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState, inTreeGrid: f.InTreeGrid, inBuffer: true}
+	e := element{role: f.Role, name: f.Name, value: f.Value, description: f.Description, state: f.AXState, inTreeGrid: f.InTreeGrid, inBuffer: true, clickable: f.Clickable}
 	if _, ok := nvdaInputRoles[f.ChromeRole]; ok || f.ChromeRole == "MathMLMath" || f.ChromeRole == "Figcaption" || f.ChromeRole == "Canvas" || f.ChromeRole == "DescriptionList" {
 		e.chromeRole = f.ChromeRole
 	}
@@ -421,20 +428,10 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	}
 	// By line or in say all, the name only when NVDA always reports it. A
 	// table's never, but its buffer has the table's summary as text at its
-	// start: the description, else the name when no visible caption or
-	// label holds it.
-	summary := ""
+	// start, on a line of its own (the session's tableSummary).
 	if r.kind == "TABLE" {
 		// NVDA's table case has no description at all.
 		description = ""
-		if reason != BrowseQuickNav {
-			switch {
-			case f.Description != "":
-				summary = f.Description // its text, not a description
-			case !f.LabelVisible:
-				summary = f.Name
-			}
-		}
 	}
 	if reason != BrowseQuickNav && !NVDAAlwaysReportName(f) {
 		f.Name = ""
@@ -449,6 +446,12 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	if reason == BrowseQuickNav && f.Name != "" && (cat == BrowseContainer || r.kind == "PROPERTYPAGE") &&
 		(r.kind == "GROUPING" || r.kind == "PROPERTYPAGE" || r.kind == "LANDMARK" || r.kind == "REGION") {
 		return appendNonEmpty(nil, f.Name, role)
+	}
+	// The general cases leave out a name the field's own content gives
+	// (labelledByContent: "It will be spoken by the subsequent controlFields
+	// instead").
+	if f.LabelledByContent {
+		f.Name = ""
 	}
 	switch cat {
 	case BrowseSingleLine:
@@ -502,7 +505,7 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 		}
 		out = appendNonEmpty(out, currentNVDA(loc, f.Current))
 		out = append(out, detailsNVDA(loc, f.BufferDetails)...)
-		return appendNonEmpty(out, description, level, summary)
+		return appendNonEmpty(out, description, level)
 	case BrowseMarker:
 		// Math's role only by quick navigation and focus: by line, in say
 		// all and by character or word (OutputReason.CARET, SAYALL),
@@ -527,8 +530,10 @@ func NVDABrowseEnter(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, rea
 	}
 	// A field NVDA doesn't announce still says its aria-description as the
 	// cursor enters it, with reportAriaDescription (speech's
-	// _reportDescriptionAsAnnotation).
+	// _reportDescriptionAsAnnotation), after its details ("has details", "has
+	// comment": hasDetails).
 	var out []string
+	out = append(out, detailsNVDA(loc, f.BufferDetails)...)
 	if set.ReportAriaDescription && f.DescriptionFromAria {
 		out = appendNonEmpty(out, description)
 	}

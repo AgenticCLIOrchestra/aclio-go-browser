@@ -35,7 +35,12 @@ type richEdit struct {
 	format    formatCache
 	line, off int
 	at        bool
-	indent    string // the indentation last read by line (NVDA's indentationCache)
+	// wordEnd, when set, is the detailStack nodes NVDA's cache has after a
+	// word that ended past the end of fields it was in (see
+	// wordEndLeaves), for the caret at line, off: the next move by word or
+	// character compares with them.
+	wordEnd []int
+	indent  string // the indentation last read by line (NVDA's indentationCache)
 	// tableSel is where table navigation in the editor last moved (see
 	// richTableKey).
 	tableSel tableSelection
@@ -89,7 +94,19 @@ const richCaretJS = `function (which) {
     space = false; text += ch;
   }
   if (at < 0) at = [...text].length;
-  n.__aclioCaret = { off: at, text };
+  // At the end of the node's text: whether the text after it in the
+  // editor starts with white space (a space between two links).
+  let spaceAfter = false;
+  if (off >= n.data.length) {
+    const w = this.ownerDocument.createTreeWalker(this, NodeFilter.SHOW_TEXT);
+    w.currentNode = n;
+    for (let t = w.nextNode(); t; t = w.nextNode()) {
+      if (t.data === '') continue;
+      spaceAfter = /^\s/.test(t.data);
+      break;
+    }
+  }
+  n.__aclioCaret = { off: at, text, spaceAfter };
   return n;
 }`
 
@@ -118,8 +135,9 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 		return 0, 0, false
 	}
 	var at struct {
-		Off  int    `json:"off"`
-		Text string `json:"text"`
+		Off        int    `json:"off"`
+		Text       string `json:"text"`
+		SpaceAfter bool   `json:"spaceAfter"`
 	}
 	if callOn(a, res.Result.ObjectID, `function () { const c = this.__aclioCaret; delete this.__aclioCaret; return c; }`, &at) != nil {
 		return 0, 0, false
@@ -144,7 +162,10 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 	}
 	off = max(0, min(off, utf8.RuneCountInString(name)))
 	// At the very end of the node's text the caret is where what follows
-	// starts (the next segment on the line).
+	// starts: the space the line joins the next segment with when the page
+	// has white space there (Chromium's caret offset is that space's, the
+	// character NVDA reads: "out of link", "space" in NVDA's
+	// test_pr11606), else the next segment on the line.
 	end := at.Off >= utf8.RuneCountInString(at.Text)
 	// Its segment: the one of the node the offset falls in (at the end of
 	// the last, past it).
@@ -165,6 +186,9 @@ func richPoint(a *announcer, buf *vbuf, which string) (int, int, bool) {
 				line, lineOff, found = l, pos+o-s.at, true
 				if o < s.at+c {
 					return line, lineOff, true
+				}
+				if end && j+1 < len(ln.segs) && at.SpaceAfter {
+					return line, pos + c, true
 				}
 				if end && j+1 < len(ln.segs) {
 					return line, pos + c + 1, true
@@ -293,9 +317,12 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 		richLine(a, buf, l)
 	case editMoveChar, editMoveWord:
 		var items []string
-		if e.at {
-			items = detailFields(a, buf, e.line, e.off, l, off, &e.cell)
+		if e.at && e.wordEnd != nil {
+			items = detailFieldsStacks(a, buf, e.wordEnd, caretDetailStack(buf, l, off), &e.cell)
+		} else if e.at {
+			items = detailFieldsStacks(a, buf, caretDetailStack(buf, e.line, e.off), caretDetailStack(buf, l, off), &e.cell)
 		}
+		e.wordEnd = nil
 		if s, ok := segAt(buf, l, off); ok {
 			e.stack = backendIDs(buf, segStack(buf, s))
 		}
@@ -310,6 +337,17 @@ func richEditSpeech(a *announcer, kind editKind) bool {
 			items = append(items, inLang(code, append(spellAtCaretIn(a, floc, text, off), delayedDescriptionIn(a, floc, text, off)...)...)...)
 		} else {
 			items = append(items, inLang(code, wordAtCaretIn(loc, localeFor(a, textLanguage(a, code)), settingsOf(a), text, off))...)
+			// Chromium's word runs to the next word's start: the fields whose
+			// end the space it ends with is past are left with it.
+			if ws, we := chromeWordAt(text, off); we > ws {
+				if exits, kept, stack, ok := wordEndLeaves(a, buf, l, ws, we); ok {
+					items = append(items, exits...)
+					e.wordEnd, e.stack = kept, stack
+					e.line, e.off, e.at = l, off, true
+					sayNVDA(a, items...)
+					return true
+				}
+			}
 		}
 		sayNVDA(a, items...)
 	default:
@@ -381,6 +419,7 @@ func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 // "blank".
 func richLine(a *announcer, buf *vbuf, l int) {
 	e := &a.nvda.edit
+	e.wordEnd = nil // the line read is what NVDA remembers now
 	blank := strings.TrimSpace(lineText(buf.lines[l])) == ""
 	items := []string{tr(a, "blank")}
 	if !blank {
@@ -758,4 +797,33 @@ func richTableKey(a *announcer, k key) string {
 	}
 	return strings.NewReplacer("The reading cursor", "The editor's caret", "its reading cursor", "the editor's caret",
 		"the reading cursor", "the editor's caret").Replace(msg)
+}
+
+// caretDetailStack is detailStack for the caret at offset off of line l of
+// a focused editor, as NVDA's compound text has the fields there: on the
+// space the line joins two pieces with, the fields both are in (the space
+// is the page's, between them: "out of link" moving onto the space after a
+// link, NVDA's test_pr11606); past the last piece, at the line's end, not
+// the single-line field (a link) that piece is, which ends there.
+func caretDetailStack(buf *vbuf, l, off int) []int {
+	st := detailStack(buf, l, off)
+	if l < 0 || l >= len(buf.lines) {
+		return st
+	}
+	segs := buf.lines[l].segs
+	pos := 0
+	for j, s := range segs {
+		n := utf8.RuneCountInString(s.text)
+		if off < pos+n {
+			return st
+		}
+		if off == pos+n && j+1 < len(segs) {
+			return st[:commonPrefix(st, detailStack(buf, l, pos+n+1))]
+		}
+		if j+1 == len(segs) && len(st) > 0 && st[len(st)-1] == s.node && s.field {
+			return st[:len(st)-1]
+		}
+		pos += n + 1
+	}
+	return st
 }

@@ -209,10 +209,12 @@ func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, hea
 		}
 		return strings.Join(parts, "\n")
 	}
+	ariaCols := ariaColumns(b, t, cells)
 	for _, c := range cells {
 		cell := &preset.BrowseTableCell{
-			Table: b.nodes[t].ax.BackendNodeID,
-			Row:   c.row + 1, Column: c.column + 1,
+			AriaColumn: ariaCols[c.node],
+			Table:      b.nodes[t].ax.BackendNodeID,
+			Row:        c.row + 1, Column: c.column + 1,
 			GridRow: c.row + 1, GridColumn: c.column + 1,
 			RowSpan: c.rowSpan, ColumnSpan: c.columnSpan,
 			RowHeaders:    headersText(rowHeaders[c.row], c.node),
@@ -235,6 +237,47 @@ func tableCellPlaces(b *vbuf, t int, cells []tableCellOf, rows, columns int, hea
 		}
 		cell.ColumnText, cell.RowText = cellIndexText(b, c.node)
 		out[c.node] = cell
+	}
+	return out
+}
+
+// ariaColumns is each of table t's cells' ARIA column index, by node, as
+// Chromium computes it (AXTableInfo::BuildCellData) and gives NVDA as the
+// IA2 attribute colindex where it isn't the grid column
+// (AXPlatformNodeBase::ComputeAttributes), the column NVDA speaks
+// (speech.py getPropertiesSpeech, table-columnnumber-presentational).
+// Along each row it starts at 1 and goes on by each cell's column span,
+// or from the cell's aria-colindex (the row's for its first cell) when
+// greater. It skips the columns a cell spanning down from an earlier row
+// takes only where the cell's own column index collided with it: Blink
+// gives a <td> or <th> its column in the table's layout, past such a cell,
+// so there is no collision and no skip. So under a <td rowspan=2> in
+// column 3, the next row's cell in column 4 is ARIA column 3, and NVDA
+// says "column 3" (NVDA's test_tableSayAllCommands: "row 2  D 2" after "C
+// 1 plus C 2" in column 3).
+func ariaColumns(b *vbuf, t int, cells []tableCellOf) map[int]int {
+	out := map[int]int{}
+	row, cur, next := -1, 1, 0
+	for _, c := range cells {
+		first := c.row != row
+		if first {
+			row, cur, next = c.row, 1, 0
+		}
+		a := positiveAttr(b, c.node, "aria-colindex")
+		if a == 0 && first {
+			for p := b.nodes[c.node].parent; p >= 0 && p != t; p = b.nodes[p].parent {
+				if roleOfNode(b, p) == "row" {
+					a = positiveAttr(b, p, "aria-colindex")
+					break
+				}
+			}
+		}
+		if a == 0 && !b.dom.cellTag[b.nodes[c.node].ax.BackendNodeID] && c.column > next {
+			cur += c.column - next // the collision's skip
+		}
+		a = max(a, cur)
+		out[c.node] = a
+		cur, next = a+c.columnSpan, c.column+c.columnSpan
 	}
 	return out
 }

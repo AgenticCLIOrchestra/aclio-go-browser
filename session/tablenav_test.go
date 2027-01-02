@@ -26,9 +26,11 @@ func TestTableNavigation(t *testing.T) {
 	}{
 		{"next column", moveNext, axisColumn, []string{"column 2", "through 3", "Score"}},
 		{"next row", moveNext, axisRow, []string{"Ann", "row 2", "Score", "column 2", "1"}},
-		{"next row again", moveNext, axisRow, []string{"Ann", "row 3", "3"}},
+		// Under Ann, which spans rows 2 and 3, "3" is in grid column 2 but is
+		// Chromium's ARIA column 1, the column NVDA says (see ariaColumns).
+		{"next row again", moveNext, axisRow, []string{"Ann", "row 3", "Score", "column 1", "3"}},
 		{"past the last row", moveNext, axisRow, []string{"Edge of table", "3"}},
-		{"previous column", movePrevious, axisColumn, []string{"row 2", "through 3", "Name", "column 1", "Ann"}},
+		{"previous column", movePrevious, axisColumn, []string{"row 2", "through 3", "Ann"}}, // column 1 again
 		{"first row", moveFirst, axisRow, []string{"row 1", "Name"}},
 		{"last column", moveLast, axisColumn, []string{"column 2", "through 3", "Score"}},
 	}

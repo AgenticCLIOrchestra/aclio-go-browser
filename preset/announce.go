@@ -1303,7 +1303,10 @@ type element struct {
 	inTreeGrid bool
 	// inBuffer is set for a browse mode field (browseElement): NVDA reads
 	// its states from the virtual buffer, not the focus object's IAccessible.
-	inBuffer   bool
+	inBuffer bool
+	// clickable is set for a browse mode field with Chromium's click
+	// action (BrowseField.Clickable).
+	clickable  bool
 	role       string
 	chromeRole string // Chromium's internal role, when role stands in for one
 	name       string

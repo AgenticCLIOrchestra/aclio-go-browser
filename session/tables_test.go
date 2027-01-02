@@ -65,6 +65,8 @@ func tableBuffer(t *testing.T, dom pageDOM) *vbuf {
 
 // Chromium's grid: each cell in the first free column of its row, spanning
 // its rowspan and colspan; headers head the columns and rows they span.
+// Under Ann, spanning rows 2 and 3, row 3's cells are ARIA columns 1 and 2
+// (see ariaColumns).
 func TestTableGrid(t *testing.T) {
 	buf := tableBuffer(t, pageDOM{})
 	table := buf.nodes[1].field
@@ -80,11 +82,14 @@ func TestTableGrid(t *testing.T) {
 		{8, preset.BrowseTableCell{Table: 2, Row: 2, Column: 1, RowSpan: 2, ColumnSpan: 1, ColumnHeaders: "Name"}},
 		{10, preset.BrowseTableCell{Table: 2, Row: 2, Column: 2, RowSpan: 1, ColumnSpan: 1, RowHeaders: "Ann", ColumnHeaders: "Score"}},
 		{12, preset.BrowseTableCell{Table: 2, Row: 2, Column: 3, RowSpan: 1, ColumnSpan: 1, RowHeaders: "Ann", ColumnHeaders: "Score"}},
-		{15, preset.BrowseTableCell{Table: 2, Row: 3, Column: 2, RowSpan: 1, ColumnSpan: 1, RowHeaders: "Ann", ColumnHeaders: "Score"}},
-		{17, preset.BrowseTableCell{Table: 2, Row: 3, Column: 3, RowSpan: 1, ColumnSpan: 1, RowHeaders: "Ann", ColumnHeaders: "Score"}},
+		{15, preset.BrowseTableCell{Table: 2, Row: 3, Column: 2, AriaColumn: 1, RowSpan: 1, ColumnSpan: 1, RowHeaders: "Ann", ColumnHeaders: "Score"}},
+		{17, preset.BrowseTableCell{Table: 2, Row: 3, Column: 3, AriaColumn: 2, RowSpan: 1, ColumnSpan: 1, RowHeaders: "Ann", ColumnHeaders: "Score"}},
 	} {
 		got := buf.nodes[c.node].field.Cell
 		c.want.GridRow, c.want.GridColumn = c.want.Row, c.want.Column // no aria-rowindex / aria-colindex here
+		if c.want.AriaColumn == 0 {
+			c.want.AriaColumn = c.want.Column
+		}
 		if got == nil || *got != c.want {
 			t.Errorf("node %d cell = %+v, want %+v", c.node, got, c.want)
 		}
@@ -112,8 +117,10 @@ func TestTableLines(t *testing.T) {
 		{"row 2", "through 3", "Name", "column 1", "Ann"},
 		{"Ann", "row 2", "Score", "column 2", "1"},
 		{"Score", "column 3", "2"},
-		{"Ann", "row 3", "Score", "column 2", "3"},
-		{"Score", "column 3", "4"},
+		// Under Ann (rows 2 and 3), Chromium's ARIA column, which NVDA says,
+		// is one less than the grid column (see ariaColumns).
+		{"Ann", "row 3", "Score", "column 1", "3"},
+		{"Score", "column 2", "4"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("lines =\n%q\nwant\n%q", got, want)

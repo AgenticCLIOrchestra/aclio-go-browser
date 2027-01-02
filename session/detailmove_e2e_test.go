@@ -29,8 +29,12 @@ func TestE2EDetailMoves(t *testing.T) {
 	}
 	run("/doc", []action.Action{press("Control+Home"), press("ArrowDown")}, []step{ // "Read the terms first."
 		{"Control+ArrowRight", []string{"the"}},
-		{"Control+ArrowRight", []string{"same page", "link", "terms"}},
-		{"Control+ArrowRight", []string{"out of link", "first"}},
+		// NVDA's word is "terms " up to the next word: its space is past the
+		// link's end, said within the word (getTextInfoSpeech's controlEnd),
+		// which also takes the link out of the speech cache, so "first"
+		// leaves nothing more.
+		{"Control+ArrowRight", []string{"same page", "link", "terms", "out of link"}},
+		{"Control+ArrowRight", []string{"first"}},
 		{"Control+ArrowRight", []string{"dot"}}, // NVDA's word: punctuation alone, spelled
 		{"Control+ArrowRight", []string{"list", "with 2 items", "list item", "level 1", "bullet"}},
 		{"ArrowRight", []string{"space"}},

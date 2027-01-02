@@ -25,6 +25,12 @@ type BrowseTableCell struct {
 	// aria-rowindex / aria-colindex when it has one (NVDA's presentational
 	// number), else its place in the table's grid.
 	Row, Column int
+	// AriaColumn is its ARIA column index as Chromium computes it
+	// (AXTableInfo's aria_col_index, from 1; 0 when not known), which it
+	// gives NVDA as the IA2 attribute colindex when it isn't the grid
+	// column: the column NVDA says (see nvdaColumn). Under a cell spanning
+	// rows it can be less than the grid column. VoiceOver doesn't use it.
+	AriaColumn int
 	// GridRow and GridColumn are its place in the table's grid, from 1,
 	// whatever its aria-rowindex / aria-colindex (NVDA's table-rownumber /
 	// table-columnnumber): table navigation goes by them.
@@ -83,6 +89,8 @@ func NVDABrowseCell(loc *nvdalocale.Locale, s *NVDASettings, f BrowseField, st N
 	if c == nil || NVDABrowseCategory(&set, f) != BrowseCell {
 		return nil, st
 	}
+	cc := nvdaCell(*c)
+	c = &cc
 	out, st := cellPlaceNVDA(loc, set, *c, st, c.Row > 0, c.Column > 0, "")
 	e := browseElement(f)
 	out = append(out, stateWordsNVDA(loc, set, e, roleOfNVDA(e), nvdaSayAll)...)
@@ -178,7 +186,8 @@ func focusCellNVDA(loc *nvdalocale.Locale, s NVDASettings, e element, st NVDATab
 	if !cellNVDA(e) {
 		return nil, false, st
 	}
-	c := e.cell
+	cc := nvdaCell(*e.cell)
+	c := &cc
 	h := s.ReportTableHeaders
 	row := c.Row > 0 && s.ReportTables && (s.ReportTableCellCoords || h == NVDATableHeadersRowsAndColumns || h == NVDATableHeadersRows)
 	column := c.Column > 0 && s.ReportTables && (s.ReportTableCellCoords || h == NVDATableHeadersRowsAndColumns || h == NVDATableHeadersColumns)
@@ -220,4 +229,17 @@ func cellCoordsTextNVDA(s NVDASettings, e element) string {
 		row = strconv.Itoa(e.cell.GridRow)
 	}
 	return col + " " + row
+}
+
+// nvdaCell is c with the column NVDA says as its Column: Chromium's ARIA
+// column index (AriaColumn) when known, which NVDA takes from the IA2
+// attribute colindex, or the cell's grid column, which Chromium gives
+// when colindex would be the same (IAccessible's columnNumber, the
+// virtual buffer's table-columnnumber-presentational, speech.py
+// getPropertiesSpeech).
+func nvdaCell(c BrowseTableCell) BrowseTableCell {
+	if c.AriaColumn > 0 {
+		c.Column = c.AriaColumn
+	}
+	return c
 }

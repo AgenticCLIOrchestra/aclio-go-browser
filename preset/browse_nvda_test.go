@@ -119,7 +119,10 @@ func TestNVDABrowseEnter(t *testing.T) {
 		// default) is a list to NVDA's buffer.
 		{"dl by line", BrowseField{ChromeRole: "DescriptionList", Items: 4}, BrowseCaret, []string{"list", "with 4 items"}},
 		{"dl by L", BrowseField{ChromeRole: "DescriptionList", Items: 4, Content: "Apple"}, BrowseQuickNav, []string{"list", "with 4 items"}},
-		{"table, aria-label", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns", "Prices"}},
+		// The name of a table with no visible caption is its summary, text on a
+		// line of its own in the buffer (the session's tableSummary), not
+		// field speech.
+		{"table, aria-label", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns"}},
 		{"table, caption", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, LabelVisible: true, Rows: 3, Columns: 4}, BrowseCaret, []string{"table", "with 3 rows and 4 columns"}},
 		{"table by T", BrowseField{Role: "table", Name: "Prices", NameExplicit: true, Rows: 3, Columns: 4}, BrowseQuickNav, []string{"Prices", "table", "with 3 rows and 4 columns"}},
 		{"main", BrowseField{Role: "main"}, BrowseCaret, []string{"main landmark"}},
@@ -151,7 +154,7 @@ func TestNVDABrowseEnter(t *testing.T) {
 		// A treegrid is a table to NVDA's buffer (gecko_ia2), its rows tree
 		// view items: a row's start says expanded or collapsed and its level,
 		// not its role, for every reason; a row of a table says nothing.
-		{"treegrid by line", BrowseField{Role: "treegrid", Name: "Files", NameExplicit: true, Rows: 3, Columns: 2}, BrowseCaret, []string{"table", "with 3 rows and 2 columns", "Files"}},
+		{"treegrid by line", BrowseField{Role: "treegrid", Name: "Files", NameExplicit: true, Rows: 3, Columns: 2}, BrowseCaret, []string{"table", "with 3 rows and 2 columns"}},
 		{"treegrid by T", BrowseField{Role: "treegrid", Name: "Files", NameExplicit: true, Rows: 3, Columns: 2}, BrowseQuickNav, []string{"Files", "table", "with 3 rows and 2 columns"}},
 		{"treegrid row", BrowseField{Role: "row", Name: "src", InTreeGrid: true, AXState: AXState{Expanded: ptr(true), Level: ptr(1)}}, BrowseCaret, []string{"expanded", "level 1"}},
 		{"collapsed treegrid row by T", BrowseField{Role: "row", Name: "lib", InTreeGrid: true, AXState: AXState{Expanded: ptr(false), Level: ptr(2)}}, BrowseQuickNav, []string{"collapsed", "level 2"}},

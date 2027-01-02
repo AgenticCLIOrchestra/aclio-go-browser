@@ -26,6 +26,11 @@ import (
 // nvdaState is the simulated NVDA's state.
 type nvdaState struct {
 	mode action.NVDAMode // "" means action.NVDAModeFocus
+	// wordEnd is the fields NVDA's speech cache left the cursor in after a
+	// word it read ended outside some of the fields the word was in (see
+	// wordEndExits), where the cursor is: the next move by word or character
+	// compares with them, not with the fields at the cursor.
+	wordEnd *wordEndFields
 	// fromForeground is set while the next focus NVDA hears is Chrome's
 	// focus coming back from another foreground window (NVDA's own, a
 	// JavaScript dialog, the Open dialog): landing in focus mode, the root
@@ -1927,6 +1932,9 @@ func transition(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason preset
 			}
 			continue
 		}
+		if reason == preset.BrowseQuickNav && contentFirstContainer(buf, n) {
+			continue // said after its content (enclosingEnd)
+		}
 		if buf.nodes[n].cat == preset.BrowseCell {
 			var said []string
 			said, *cs = preset.NVDABrowseCell(loc, buf.settings, f, *cs)
@@ -1986,7 +1994,8 @@ func enclosingWithin(loc *nvdalocale.Locale, buf *vbuf, from, to []int, reason p
 // (vbufNode.encloses) in the containers stack, innermost first: their
 // content is spoken first (speech's _shouldSpeakContentFirst), their role
 // and level at their end (end_inControlFieldStack), so a button in a
-// heading reads "Rename, button, heading, level 1". Nothing for any other
+// heading reads "Rename, button, heading, level 1". An article
+// (contentFirstContainer) is said there too. Nothing for any other
 // reason.
 func enclosingEnd(loc *nvdalocale.Locale, buf *vbuf, stack []int, reason preset.BrowseReason) []string {
 	if reason != preset.BrowseQuickNav {
@@ -1996,16 +2005,31 @@ func enclosingEnd(loc *nvdalocale.Locale, buf *vbuf, stack []int, reason preset.
 	for i := len(stack) - 1; i >= 0; i-- {
 		if n := stack[i]; buf.nodes[n].encloses {
 			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, enclosingField(buf.nodes[n].field), reason)...)
+		} else if contentFirstContainer(buf, n) {
+			out = append(out, preset.NVDABrowseEnter(loc, buf.settings, buf.nodes[n].field, reason)...)
 		}
 	}
 	return out
 }
 
+// contentFirstContainer reports whether node n is a container NVDA speaks
+// after its content on a focus change or quick navigation: an article
+// (speech.py _shouldSpeakContentFirst: "the category is not a container,
+// unless it's an article (#11103)"), which is then said at its end
+// (end_inControlFieldStack, see enclosingEnd), its content (the target)
+// first: "Quick Nav Target  heading  level 1  article  A bunch of text."
+// (NVDA's test_quickNavTargetReporting). Not an editable one.
+func contentFirstContainer(buf *vbuf, n int) bool {
+	f := buf.nodes[n].field
+	return buf.nodes[n].cat == preset.BrowseContainer && preset.NVDABrowseRole(f) == "ARTICLE" && !f.Editable
+}
+
 // segStack is the containers segment s is in: its node's, and the node
-// itself for an empty table cell's space, which is the cell's own.
+// itself for an empty table cell's space, which is the cell's own, and for a
+// table's summary, which is the table's.
 func segStack(buf *vbuf, s vbufSeg) []int {
 	stack := buf.stackOf(s.node)
-	if buf.nodes[s.node].cat == preset.BrowseCell {
+	if buf.nodes[s.node].cat == preset.BrowseCell || s.summary {
 		stack = append(stack, s.node)
 	}
 	return stack
@@ -2074,7 +2098,7 @@ func speakSegsMarks(loc *nvdalocale.Locale, buf *vbuf, segs []vbufSeg, from []in
 			move(segStack(buf, s))
 			continue
 		}
-		move(buf.stackOf(s.node))
+		move(segStack(buf, s))
 		switch {
 		case s.field && fc != nil:
 			fields(fieldLang(buf, s.node, preset.NVDABrowseEnter(loc, buf.settings, cutField(buf, s), reason)))
@@ -2159,6 +2183,7 @@ func sayAll(a *announcer, buf *vbuf, fromScript bool) int {
 // say all do.
 func speakLine(a *announcer, buf *vbuf, l int) {
 	st := a.nvda
+	st.wordEnd = nil // the line read is what NVDA's cache has now
 	items, stack := speakSegsMarks(localeOf(a), buf, buf.lines[l].segs, nodesOf(buf, st.stack), preset.BrowseCaret, &st.cell, &st.format)
 	if !st.sayingAll {
 		// Its indentation first, where the page keeps white space (see
@@ -3713,7 +3738,14 @@ func moveChar(a *announcer, buf *vbuf, forward bool) {
 // with it.
 func detailTransition(a *announcer, buf *vbuf, fromLine, fromOffset int) []string {
 	st := a.nvda
-	out := detailFields(a, buf, fromLine, fromOffset, st.line, st.offset, &st.cell)
+	from := detailStack(buf, fromLine, fromOffset)
+	if w := st.wordEnd; w != nil && w.line == fromLine && w.offset == fromOffset {
+		// The buffer is built again for each key: the fields are kept by
+		// their backend node ids, a prefix of the stack at the cursor.
+		from = slices.DeleteFunc(from, func(n int) bool { return !slices.Contains(w.ids, buf.nodes[n].ax.BackendNodeID) })
+	}
+	st.wordEnd = nil
+	out := detailFieldsFrom(a, buf, from, st.line, st.offset, &st.cell)
 	if s, ok := segAt(buf, st.line, st.offset); ok {
 		st.stack = backendIDs(buf, segStack(buf, s))
 	}
@@ -3729,8 +3761,18 @@ func detailTransition(a *announcer, buf *vbuf, fromLine, fromOffset int) []strin
 // a move by character or word from (fromLine, fromOffset) to (line,
 // offset) left and entered; cs is the table cell NVDA spoke last.
 func detailFields(a *announcer, buf *vbuf, fromLine, fromOffset, line, offset int, cs *preset.NVDATableCellState) []string {
-	from := detailStack(buf, fromLine, fromOffset)
-	to := detailStack(buf, line, offset)
+	return detailFieldsFrom(a, buf, detailStack(buf, fromLine, fromOffset), line, offset, cs)
+}
+
+// detailFieldsFrom is detailFields from the fields from (detailStack's
+// nodes).
+func detailFieldsFrom(a *announcer, buf *vbuf, from []int, line, offset int, cs *preset.NVDATableCellState) []string {
+	return detailFieldsStacks(a, buf, from, detailStack(buf, line, offset), cs)
+}
+
+// detailFieldsStacks is detailFields from the fields from to the fields to
+// (detailStack's nodes).
+func detailFieldsStacks(a *announcer, buf *vbuf, from, to []int, cs *preset.NVDATableCellState) []string {
 	k := 0
 	for k < len(from) && k < len(to) && from[k] == to[k] {
 		k++
@@ -3816,7 +3858,8 @@ func moveWord(a *announcer, buf *vbuf, forward bool) {
 	items := detailTransition(a, buf, fromLine, fromOffset)
 	text = []rune(lineText(buf.lines[st.line]))
 	s, e := browseWordAt(wordUnitOf(st), buf, st.line, text, st.offset)
-	sayNVDA(a, append(items, browseWordSpeech(a, buf, st.line, text, s, e)...)...)
+	items = append(items, browseWordSpeech(a, buf, st.line, text, s, e)...)
+	sayNVDA(a, append(items, wordEndExits(a, buf, st.line, s, e)...)...)
 }
 
 // charName is the character at off as NVDA says it, in loc, under set: the
@@ -4657,4 +4700,74 @@ const focusJS = `function () {
 // first press speaks the markers again.
 func speechStrings(speech []string) []string {
 	return slices.DeleteFunc(slices.Clone(speech), isPitchMark)
+}
+
+// wordEndFields is nvdaState.wordEnd: the detailStack nodes NVDA's cache
+// holds after a word, for the cursor at line, offset, by their backend
+// node ids.
+type wordEndFields struct {
+	line, offset int
+	ids          []int
+}
+
+// wordEndExits is what NVDA says after word [s, e) of line l when the
+// space the word ends with is past the end of fields the word is in (see
+// wordEndLeaves), the cursor staying at the word's start with the fields
+// left no longer among those NVDA's cache has there (nvdaState.wordEnd
+// and stack).
+func wordEndExits(a *announcer, buf *vbuf, l, s, e int) []string {
+	st := a.nvda
+	out, kept, stack, ok := wordEndLeaves(a, buf, l, s, e)
+	if !ok {
+		return nil
+	}
+	st.wordEnd = &wordEndFields{line: l, offset: st.offset, ids: backendIDs(buf, kept)}
+	st.stack = stack
+	return out
+}
+
+// wordEndLeaves is "out of …" for each field word [s, e) of line l is in
+// whose end the space the word ends with is past, innermost first, as
+// NVDA's word (the text to the next word's start) holds their ends
+// (getTextInfoSpeech's controlEnd within the text, getControlFieldSpeech's
+// speakExitForOther): "highlighted  has comment  cat  out of highlighted"
+// for <mark>cat</mark> has (NVDA's test_mark_browse and
+// test_mark_aria_details). The buffer's lines join their pieces with that
+// space, which is in the text after the field: the fields the next piece
+// isn't in are left. kept are the detailStack nodes still around the
+// space, and stack the containers NVDA remembers there (backend ids, as
+// nvdaState.stack); ok is unset when the word leaves no field.
+func wordEndLeaves(a *announcer, buf *vbuf, l, s, e int) (out []string, kept, stack []int, ok bool) {
+	text := []rune(lineText(buf.lines[l]))
+	if e <= s || e >= len(text) || !unicode.IsSpace(text[e-1]) {
+		return nil, nil, nil, false
+	}
+	if _, hi := lineFieldBounds(buf, l, s); hi != e {
+		return nil, nil, nil, false // the word ends inside its piece
+	}
+	from, next := detailStack(buf, l, s), detailStack(buf, l, e)
+	k := commonPrefix(from, next)
+	if k == len(from) {
+		return nil, nil, nil, false
+	}
+	loc := localeOf(a)
+	for i := len(from) - 1; i >= k; i-- {
+		out = append(out, preset.NVDABrowseExitDetail(loc, buf.settings, buf.nodes[from[i]].field)...)
+	}
+	if cs, ok := segAt(buf, l, s); ok {
+		if ns, ok := segAt(buf, l, e); ok {
+			c := segStack(buf, cs)
+			stack = backendIDs(buf, c[:commonPrefix(c, segStack(buf, ns))])
+		}
+	}
+	return out, from[:k], stack, true
+}
+
+// commonPrefix is how many nodes a and b start with alike.
+func commonPrefix(a, b []int) int {
+	k := 0
+	for k < len(a) && k < len(b) && a[k] == b[k] {
+		k++
+	}
+	return k
 }

@@ -388,3 +388,26 @@ func TestE2EFocusLostTabOffThenReturnOtherWay(t *testing.T) {
 		}
 	}
 }
+
+// NVDA's test_i12147 (chromeTests.py): a button that removes itself when
+// activated and focuses an <h4 tabindex=-1>: the new focus is announced.
+func TestE2ENVDAChrome_i12147(t *testing.T) {
+	e2e(t)
+	b := openNVDAChrome(t, `
+<div>
+  <button id='trigger0'>trigger 0</button>
+  <h4 id='target0' tabindex='-1'>target 0</h4>
+</div>
+<script>
+	let trigger0 = document.querySelector('#trigger0');
+	trigger0.addEventListener('click', e => {
+	  let focusTarget = document.querySelector('#target0');
+	  trigger0.remove();
+	  focusTarget.focus();
+	})
+</script>`, nil)
+	runNVDAChrome(t, b, "i12147", []nvdaChromeStep{
+		{"Tab", "trigger 0  button"},
+		{"Enter", "target 0  heading  level 4"},
+	})
+}

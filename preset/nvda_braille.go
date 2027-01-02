@@ -1187,7 +1187,7 @@ func NVDABrailleFieldStart(loc *nvdalocale.Locale, s *NVDASettings, f BrowseFiel
 	case cat == BrowseCell && f.Cell != nil:
 		out = append(out, nvdaBrailleStates(loc, set, e, nvdaRole{})...)
 		out = appendNonEmpty(out, description, details)
-		c := *f.Cell
+		c := nvdaCell(*f.Cell)
 		if c.Row > 0 && set.ReportTableCellCoords {
 			if c.RowSpan > 1 {
 				out = append(out, nvdalocale.TNamed(loc, "", "r{rowNumber}-{rowSpan}",

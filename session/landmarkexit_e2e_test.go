@@ -39,3 +39,37 @@ func TestE2EBrowseLandmarkExits(t *testing.T) {
 		}
 	}
 }
+
+// NVDA's test_i13307 (chromeTests.py): Tab into a landmark or region says
+// its label, from aria-label or aria-labelledby, even where arrowing in
+// leaves an aria-labelledby's out (speech.py getControlFieldSpeech, "#13307:
+// report the label for landmarks and regions", focus and quick navigation
+// only).
+func TestE2ENVDAChrome_i13307(t *testing.T) {
+	e2e(t)
+	b := openNVDAChrome(t, `
+<p>navigation landmark with aria-label</p>
+<nav aria-label="label">
+	<button>inner element</button>
+</nav>
+<p>Navigation landmark with aria-labelledby</p>
+<nav aria-labelledby="innerHeading1">
+	<h1 id="innerHeading1">labelled by</h1>
+	<button>inner element</button>
+</nav>
+<p>Region with aria-label</p>
+<section aria-label="label">
+	<button>inner element</button>
+</section>
+<p>Region with aria-labelledby</p>
+<section aria-labelledby="innerHeading2">
+	<h1 id="innerHeading2">labelled by</h1>
+	<button>inner element</button>
+</section>`, nil)
+	runNVDAChrome(t, b, "i13307", []nvdaChromeStep{
+		{"Tab", "label  navigation landmark  inner element  button"},
+		{"Tab", "labelled by  navigation landmark  inner element  button"},
+		{"Tab", "label  region  inner element  button"},
+		{"Tab", "labelled by  region  inner element  button"},
+	})
+}

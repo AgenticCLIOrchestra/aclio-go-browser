@@ -87,11 +87,13 @@ func tableCells(buf *vbuf, table int) []gridCell {
 	return out
 }
 
-// cellAt is the first cell of cells at row and column exactly
-// (virtualBuffers' _getTableCellAt).
+// cellAt is the cell covering row and column, as NVDA finds it in Chrome
+// (gecko_ia2's _getTableCellAt: IAccessibleTable2::cellAt, Chromium's
+// GetTableCell(row, column), whose grid a spanning cell fills in each place
+// it covers).
 func cellAt(cells []gridCell, row, col int) (gridCell, bool) {
 	for _, c := range cells {
-		if c.row == row && c.col == col {
+		if covers(c, row, col) {
 			return c, true
 		}
 	}
@@ -104,14 +106,12 @@ func covers(c gridCell, row, col int) bool {
 }
 
 // nearestCell is the cell next to cur along axis, in direction move (next or
-// previous), searched from the cell at the cursor, pos in cells
-// (virtualBuffers' _getNearestTableCell): the cell at the destination
-// exactly, else the one covering it, looking in move's direction. Moving to
-// the next column, NVDA then means to look back for a cell spanning rows
-// from above, but its loop only checks the last thing it passed: the table
-// itself, whose cell is the table's last, which never covers it. So a cell
-// spanning down from an earlier row isn't reached that way.
-func nearestCell(cells []gridCell, pos int, cur gridCell, move tableMove, axis tableAxis) (gridCell, bool) {
+// previous), as NVDA finds it in Chrome (gecko_ia2's _getNearestTableCell
+// skips virtualBuffers' for documentBase's): the cell at the row or column
+// past cur's span (or the one before it), else, where there is no cell
+// there, the one a place further on, up to _missingTableCellSearchLimit (3)
+// places.
+func nearestCell(cells []gridCell, cur gridCell, move tableMove, axis tableAxis) (gridCell, bool) {
 	destRow, destCol := cur.row, cur.col
 	switch {
 	case axis == axisRow && move == moveNext:
@@ -123,26 +123,21 @@ func nearestCell(cells []gridCell, pos int, cur gridCell, move tableMove, axis t
 	default:
 		destCol--
 	}
-	if destCol < 1 {
-		return gridCell{}, false
-	}
-	if c, ok := cellAt(cells, destRow, destCol); ok {
-		return c, true
-	}
-	if move == moveNext {
-		for _, c := range cells[pos+1:] {
-			if covers(c, destRow, destCol) {
-				return c, true
-			}
-			if c.row > destRow {
-				break
-			}
+	for range 3 {
+		if destCol < 1 || destRow < 1 {
+			return gridCell{}, false
 		}
-		return gridCell{}, false
-	}
-	for i := pos - 1; i >= 0; i-- {
-		if covers(cells[i], destRow, destCol) {
-			return cells[i], true
+		if c, ok := cellAt(cells, destRow, destCol); ok {
+			return c, true
+		}
+		step := 1
+		if move != moveNext {
+			step = -1
+		}
+		if axis == axisRow {
+			destRow += step
+		} else {
+			destCol += step
 		}
 	}
 	return gridCell{}, false
@@ -151,7 +146,7 @@ func nearestCell(cells []gridCell, pos int, cur gridCell, move tableMove, axis t
 // firstOrLastCell is the first or last cell of cur's row or column
 // (documentBase's _getFirstOrLastTableCell): the cell at column (or row) 1,
 // or at the table's last, else the nearest one back from there.
-func firstOrLastCell(cells []gridCell, pos int, cur gridCell, move tableMove, axis tableAxis) (gridCell, bool) {
+func firstOrLastCell(cells []gridCell, cur gridCell, move tableMove, axis tableAxis) (gridCell, bool) {
 	destRow, destCol := cur.row, cur.col
 	if move == moveFirst {
 		if axis == axisColumn {
@@ -177,7 +172,7 @@ func firstOrLastCell(cells []gridCell, pos int, cur gridCell, move tableMove, ax
 	if move == moveFirst {
 		back = moveNext
 	}
-	return nearestCell(cells, pos, gridCell{table: cur.table, row: destRow, col: destCol, rowSpan: 1, colSpan: 1}, back, axis)
+	return nearestCell(cells, gridCell{table: cur.table, row: destRow, col: destCol, rowSpan: 1, colSpan: 1}, back, axis)
 }
 
 // findCell is the cell table navigation goes to from the cursor
@@ -192,12 +187,6 @@ func findCell(buf *vbuf, st *nvdaState, move tableMove, axis tableAxis) (found, 
 		return gridCell{}, gridCell{}, tableSelection{}, false, false
 	}
 	cells := tableCells(buf, cur.table)
-	pos := 0
-	for i, c := range cells {
-		if c.node == cur.node {
-			pos = i
-		}
-	}
 	if ts := st.tableSel; ts.set && cur.row == ts.lastRow && cur.col == ts.lastCol && ts.axis == axis {
 		if axis == axisRow {
 			cur.col, cur.colSpan = ts.trueCol, ts.colSpan
@@ -207,9 +196,9 @@ func findCell(buf *vbuf, st *nvdaState, move tableMove, axis tableAxis) (found, 
 	}
 	switch move {
 	case moveNext, movePrevious:
-		found, ok = nearestCell(cells, pos, cur, move, axis)
+		found, ok = nearestCell(cells, cur, move, axis)
 	case moveFirst, moveLast:
-		found, ok = firstOrLastCell(cells, pos, cur, move, axis)
+		found, ok = firstOrLastCell(cells, cur, move, axis)
 	default:
 		found, ok = cellAt(cells, cur.row, cur.col)
 	}
@@ -336,7 +325,10 @@ func tableReadKey(a *announcer, buf *vbuf, axis tableAxis, first bool) string {
 		stallSayAll(a, sayAllNotWaiting) // a table say all: no caret skim reading resumes it
 		return stalledResult(st, "its reading cursor")
 	}
-	line, offset := st.line, st.offset
+	// Where the cursor is, to put it back for speakRow / speakColumn: its
+	// line and offset, and the node it is anchored to and its path, which
+	// find it again after the buffer changes.
+	line, offset, anchor, anchorAt, path := st.line, st.offset, st.anchor, st.anchorAt, st.path
 	n := 0
 	onDemand(st, func() {
 		for cur := cell; ; {
@@ -351,7 +343,7 @@ func tableReadKey(a *announcer, buf *vbuf, axis tableAxis, first bool) string {
 		}
 	})
 	if first {
-		st.line, st.offset = line, offset // speakRow / speakColumn don't move the cursor
+		st.line, st.offset, st.anchor, st.anchorAt, st.path = line, offset, anchor, anchorAt, path // speakRow / speakColumn don't move the cursor
 		return "NVDA read the cells without moving its reading cursor."
 	}
 	return "NVDA read on cell by cell, moving its reading cursor to the last one."

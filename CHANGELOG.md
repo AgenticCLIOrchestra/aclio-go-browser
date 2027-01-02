@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.468.5] - 2027-01-02
+
+### Fixed
+- NVDA: the rest of NVDA's Chrome system tests (`tests/system/robot/chromeTests.py`) are ported as `TestE2ENVDAChrome_<test>` tests, and the speech they found to differ from NVDA's now matches it. The `test_dpub_roles_*` tests are not ported.
+  - Table cells after a row span now say Chromium's ARIA column, not the physical one. NVDA reports IA2's `colindex` attribute (`table-columnnumber-presentational`). Chromium computes that index per row (`AXTableInfo`) and doesn't skip a span from an earlier row for native cells. So in `test_tableSayAllCommands`, D2 after C1's row span is "column 3". Header cells are still found by physical column.
+  - Table navigation lands on the cell that covers the target position. gecko_ia2's `_getTableCellAt` is `IAccessibleTable2::cellAt`. Before, it looked for a cell starting exactly there. Moving past a merged cell now searches up to three cells on (documentBase's `_getNearestTableCell`). After "Edge of table", NVDA reads the cell it started on. Speaking a row or column (`NVDA+Control+Alt+arrows`, `test_tableSpeakAllCommands`) no longer moves the cursor.
+  - A table's summary (its description, or its name when not shown) is a text line of its own at the table's start, as gecko_ia2.cpp renders it. T says "Inbox  table  with 5 rows and 3 columns  Inbox", and the first row is the next line.
+  - A field with Chromium's click action says "clickable" among its states when its role isn't clickable by itself (gecko_ia2's `IAccessibleAction_click`, `_processPositiveStates`' `clickableRoles`). This covers a table, a heading or math with a click listener: "Inbox  table  clickable". A layout element still says it on its own, as before.
+  - Moving by word says "out of …" for fields the word's trailing space is past (NVDA's word runs to the next word's start; getTextInfoSpeech's `controlEnd`). Those fields leave NVDA's speech cache, so the next move doesn't say "out of …" again, and moving back into such a field enters it again. So `<mark>cat</mark> has` says "highlighted  has comment  cat  out of highlighted" (`test_mark_aria_details`), and a link's last word says "out of link". The same happens in a rich text editor.
+  - A field labelled by its own content (aria-labelledby pointing inside it) doesn't say its name, which its content says (gecko_ia2.cpp's `labelledByContent`).
+  - An article's label is said after its content, when leaving it (`_shouldSpeakContentFirst`, #11103), except with quick navigation.
+  - A layout element with aria-details says "has details" (`test_annotations_multi_target`).
+  - NVDA+D in focus mode reports the details of the object at the caret in an editor before those of the focus (`_getNvdaObjWithAnnotationUnderCaret`).
+  - At the end of a link ending a list item in a contenteditable, the caret stays on that item's line (`test_pr11606`).
+  - NVDA+Tab strips the focus's name as NVDA's `processText` does.
+- Code: `ariaColumns` (`session/tables.go`) and `BrowseTableCell.AriaColumn` with `nvdaCell` (`preset/table_nvda.go`); `cellAt` and `nearestCell` (`session/tablenav.go`); `tableSummary`, `isDescendant`, `layoutWithDetails` and `LabelledByContent` (`session/vbuf.go`, `preset/browse_nvda.go`); `clickableRolesNVDA` (`preset/announce_nvda.go`); `contentFirstContainer`, `wordEndExits` and `wordEndLeaves` (`session/browse.go`, `session/richedit.go`); and `editableCaretObject` (`session/report.go`).
+- Tests: 25 new `TestE2ENVDAChrome_*` tests in the focus lost, tables, landmark exit, description, details, browse and rare quick nav test files. They share the `openNVDAChrome` harness (NVDA's test page template and its test settings). Existing expectations changed where NVDA's source disagreed with them: `TestE2EBrowseTableCells`, `TestE2EBrowseLabels`, `TestE2EClickable`, `TestE2EDetailMoves`, `TestE2EMath`, `TestTableNavigation`, `TestTableGrid`, `TestTableLines` and `TestNVDABrowseEnter`. Known differences:
+  - `test_ariaTreeGrid_browseMode`'s last step (Enter on a gridcell: "Focus mode", then the row) isn't checked. Real Chrome exposes that cell as focusable, but here Chromium doesn't, and no cause was found in NVDA or Chromium.
+  - In `test_mark_aria_details`' focus mode part, Control+Right stops at word ends, because the simulated Chrome runs Linux's editing behaviour.
+  - `test_textParagraphNavigation` compares paragraphs with their white space collapsed.
+  - The APG checkbox, switch and treegrid pages are reconstructions.
+  - VoiceOver is unchanged.
+
 ## [0.468.4] - 2027-01-02
 
 ### Fixed

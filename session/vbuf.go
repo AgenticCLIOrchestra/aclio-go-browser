@@ -91,6 +91,9 @@ type vbufSeg struct {
 	// cut is set for a field whose text was cut (lineSegsCut): text is what
 	// is read of its content.
 	cut bool
+	// summary is set for a table's summary (see tableSummary), text of the
+	// table node itself, inside it.
+	summary bool
 }
 
 type vbufLine struct {
@@ -1027,7 +1030,11 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	if ax.Name != nil {
 		f.Name = strings.TrimSpace(*ax.Name)
 	}
-	f.NameExplicit, f.LabelVisible = nameFrom(b, n)
+	var label int
+	f.NameExplicit, f.LabelVisible, label = nameFrom(b, n)
+	// Labelled by its own content (gecko_ia2.cpp's labelledByContent): an
+	// explicit name whose first labelled-by target is inside the node.
+	f.LabelledByContent = f.NameExplicit && label >= 0 && label != i && isDescendant(b, label, i)
 	// Blink's snapshot says everything editable responds to clicks;
 	// Chromium's click action is only the contenteditable element's.
 	f.Clickable = b.dom.clickable[n.BackendNodeID] && clickAction(f, b.nodes[i].internal) && !axEditable(n)
@@ -1289,10 +1296,12 @@ func clickAction(f preset.BrowseField, internal string) bool {
 // content), and whether the element it came from (the first related node of
 // the source used, Chromium's labelled-by relation: a <label>, <legend>,
 // aria-labelledby target) is visible, that is in the tree, not ignored,
-// with text (the backend's getLabelInfo).
-func nameFrom(b *vbuf, n cdpAXNode) (explicit, labelVisible bool) {
+// with text (the backend's getLabelInfo). label is that element's node, -1 for
+// none.
+func nameFrom(b *vbuf, n cdpAXNode) (explicit, labelVisible bool, label int) {
+	label = -1
 	if n.Name == nil || n.Name.Value == "" {
-		return false, false
+		return false, false, label
 	}
 	for _, src := range n.Name.Sources {
 		if src.Superseded || src.Value == nil || src.Value.Value == "" {
@@ -1305,11 +1314,14 @@ func nameFrom(b *vbuf, n cdpAXNode) (explicit, labelVisible bool) {
 			}
 			t, ok := b.byBackend[rel.RelatedNodes[0].BackendDOMNodeID]
 			labelVisible = ok && !b.nodes[t].ax.Ignored && strings.TrimSpace(b.textOf(t)) != ""
+			if ok {
+				label = t
+			}
 			break
 		}
-		return explicit, labelVisible
+		return explicit, labelVisible, label
 	}
-	return false, false
+	return false, false, label
 }
 
 // chromeDetails is Chrome's details-roles for the aria-details targets
@@ -1764,7 +1776,8 @@ func (b *vbuf) stackOf(i int) []int {
 	var out []int
 	for p := b.nodes[i].parent; p >= 0; p = b.nodes[p].parent {
 		if c := b.nodes[p].cat; c == preset.BrowseContainer || c == preset.BrowseMarker || c == preset.BrowseCell || b.nodes[p].field.Clickable || b.nodes[p].encloses ||
-			(c == preset.BrowseLayout && (b.nodes[p].field.DescriptionFromAria || b.nodes[p].field.InTreeGrid)) || announcedOnFocus(b, p) {
+			(c == preset.BrowseLayout && (b.nodes[p].field.DescriptionFromAria || b.nodes[p].field.InTreeGrid)) || announcedOnFocus(b, p) ||
+			layoutWithDetails(b, p) {
 			out = append(out, p)
 		}
 		if p == b.root {
@@ -1775,6 +1788,15 @@ func (b *vbuf) stackOf(i int) []int {
 		out[l], out[r] = out[r], out[l]
 	}
 	return out
+}
+
+// layoutWithDetails reports whether node n is, in NVDA's buffer, a layout
+// field with aria-details (a <span>), which NVDA still announces as the
+// cursor enters it: "has details", "has comment", "has foot note"
+// (getControlFieldSpeech's special case for a field it doesn't otherwise
+// speak, hasDetails). VoiceOver's buffer leaves it out.
+func layoutWithDetails(b *vbuf, n int) bool {
+	return !b.voiceOver && b.nodes[n].cat == preset.BrowseLayout && len(b.nodes[n].field.BufferDetails) > 0
 }
 
 // announcedOnFocus reports whether node n is, in NVDA's buffer, a layout
@@ -2099,6 +2121,10 @@ func (w *vbufWalker) visit(i int) {
 		}
 		w.markVisited(i)
 	default:
+		if t := tableSummary(b, i); t != "" {
+			w.add(vbufSeg{node: i, text: t, summary: true})
+			w.flush()
+		}
 		for _, c := range n.children {
 			w.visit(c)
 		}
@@ -2320,3 +2346,34 @@ func rendersChildrenNVDA(f preset.BrowseField) bool {
 // it is set (AXNode::GetTextForRangeValue). A separator is one only when
 // focusable (AXNodeData::IsRangeValueSupported); browseField checks that.
 var rangeRoles = map[string]bool{"slider": true, "spinbutton": true, "scrollbar": true, "progressbar": true, "meter": true}
+
+// isDescendant reports whether node d is inside node a in b's tree.
+func isDescendant(b *vbuf, d, a int) bool {
+	for p := b.nodes[d].parent; p >= 0; p = b.nodes[p].parent {
+		if p == a {
+			return true
+		}
+	}
+	return false
+}
+
+// tableSummary is the text NVDA's buffer starts table node i with, its
+// summary, on a line of its own before its rows (gecko_ia2.cpp, "Add the
+// table summary if one is present"): its description, else its name when
+// no visible caption or label holds it. T lands there: "Inbox  table
+// clickable  with 5 rows and 3 columns  Inbox", then the first row below
+// (NVDA's test_ariaTreeGrid_browseMode). "" for none, and in VoiceOver's
+// buffer.
+func tableSummary(b *vbuf, i int) string {
+	f := b.nodes[i].field
+	if b.voiceOver || b.nodes[i].ax.Ignored || preset.NVDABrowseRole(f) != "TABLE" {
+		return ""
+	}
+	if d := strings.TrimSpace(f.Description); d != "" {
+		return d
+	}
+	if !f.LabelVisible {
+		return strings.TrimSpace(f.Name)
+	}
+	return ""
+}

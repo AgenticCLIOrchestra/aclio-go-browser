@@ -442,10 +442,17 @@ func reportCurrentFocus(a *announcer, repeats int) error {
 		}
 		q := *nvdaImageFocused(a, fe) // a copy: a.last stays as it was; as Chrome gives NVDA its unlabeled images (voimage.go)
 		q.Unfocused, q.Offscreen = held, focusOffscreen(a, fe, focusID)
-		obj = &q
 		if q.Name != nil {
-			name = *q.Name
+			name = *q.Name // spelt as it is
+			// Chromium's name as read now may end with the white space
+			// between the element's pieces of text ("Notifications " for a
+			// switch's label and hidden on / off text); NVDA's speech strips
+			// each item it speaks (speech.py processText), as focus speech
+			// has it.
+			n := strings.TrimSpace(*q.Name)
+			q.Name = &n
 		}
+		obj = &q
 	} else {
 		// Nothing focused: Chromium's focus is the document (its root web
 		// area, named by the title).
@@ -750,7 +757,19 @@ func reportDetailsSummary(a *announcer, browse bool) error {
 	if err != nil {
 		return err
 	}
-	origin, targets := detailsOf(a, id)
+	// In focus mode, the object at the caret's character comes first, the
+	// focused element after it (_getNvdaObjWithAnnotationUnderCaret:
+	// api.getCaretPosition() expanded to a character, its
+	// NVDAObjectAtStart): in a rich text editor, the <mark> or <span> with
+	// aria-details the caret is on.
+	var origin int
+	var targets []int
+	if !browse {
+		origin, targets = detailsOf(a, editableCaretObject(a, id))
+	}
+	if len(targets) == 0 {
+		origin, targets = detailsOf(a, id)
+	}
 	if len(targets) == 0 && browse {
 		if id, err = focusObject(a); err != nil {
 			return err
@@ -1205,3 +1224,45 @@ const (
   };
 }`
 )
+
+// editableCaretObject is the element holding the character at the caret in
+// focused, a focused rich text editor (a contenteditable), by object id:
+// the parent of the text node the caret is in, or of the first text after
+// it with more than white space; "" outside one.
+func editableCaretObject(a *announcer, focused string) string {
+	if focused == "" {
+		return ""
+	}
+	var res struct {
+		Result struct {
+			ObjectID string `json:"objectId"`
+		} `json:"result"`
+	}
+	if cdpSend(a.cdp, "Runtime.callFunctionOn", map[string]any{
+		"objectId": focused, "objectGroup": reportGroup,
+		"functionDeclaration": editableCaretJS,
+	}, &res) != nil {
+		return ""
+	}
+	return res.Result.ObjectID
+}
+
+// editableCaretJS is editableCaretObject's page side, with the focused
+// element as this.
+const editableCaretJS = `function () {
+  const el = this;
+  if (!el.isContentEditable) return null;
+  const doc = el.ownerDocument, sel = doc.getSelection();
+  if (!sel || !sel.focusNode || !el.contains(sel.focusNode)) return null;
+  const r = doc.createRange();
+  r.setStart(sel.focusNode, sel.focusOffset);
+  const w = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let t = w.nextNode(); t; t = w.nextNode()) {
+    if (t === sel.focusNode) {
+      if (sel.focusOffset < t.data.length && t.data.slice(sel.focusOffset).trim() !== '') return t.parentElement;
+      continue;
+    }
+    if (r.comparePoint(t, 0) >= 0 && t.data.trim() !== '') return t.parentElement;
+  }
+  return null;
+}`
