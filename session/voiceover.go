@@ -5697,7 +5697,8 @@ func voMarkerWord(text string) string {
 // TruncateAndAddStringAttribute, which cuts it to this many UTF-8 bytes (at
 // a character boundary) before Chromium's macOS code reads it
 // (third_party/blink/renderer/modules/accessibility/ax_object.cc). CDP's
-// url property is read off the AXObject, uncut.
+// url property comes from the same serialised node data, already cut; the
+// cut here only guards against a URL that didn't come from Blink.
 const voMaxURLBytes = 10000
 
 // voImageURLTail is what Chromium gives VoiceOver as the AXDescription of an
