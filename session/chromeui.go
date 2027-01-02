@@ -2284,6 +2284,9 @@ const editCommandJS = `(cmd) => {
   // Delete (AppKit's delete:) deletes the selection alone: with none it is
   // disabled, and does nothing.
   if (cmd === 'delete' && !text) return { ok: false, text, before, after: before, cancelled: false, moved: false, field };
+  // Cut and Delete need an editable field in focus: a blurred field's
+  // leftover selection is not one.
+  if ((cmd === 'cut' || cmd === 'delete') && !field) return { ok: false, text, before, after: before, cancelled: false, moved: false, field };
   let cancelled = false;
   const onCut = (ev) => { if (ev.defaultPrevented) cancelled = true; };
   window.addEventListener('cut', onCut);

@@ -255,7 +255,17 @@ func TestE2EVoiceOverMenuBar(t *testing.T) {
 	// With the caret collapsed, Delete is enabled as in Chrome: typing "d"
 	// selects it, and choosing it changes nothing.
 	edit("Delete", "d", []string{}, "true|apple pie|", "but nothing was deleted, so nothing changed")
+	// An empty clipboard must not replace the selection: nothing is
+	// inserted, there is no echo, and the text stays selected.
+	browseStep(t, e, js(`const f = document.querySelector('input'); f.setSelectionRange(0, f.value.length)`))
+	e.nvda.clipboard = ""
+	edit("Paste", "p", []string{}, "true|apple pie|apple pie", "the clipboard holds no text")
+	// With focus outside an editable field, Paste and Cut change nothing.
+	browseStep(t, e, js(`document.querySelector('input').blur()`))
+	edit("Paste", "p", []string{}, "false|apple pie|apple pie", "focus isn't in an editable field")
+	edit("Cut", "c", []string{}, "false|apple pie|apple pie", "focus isn't in an editable field")
+	browseStep(t, e, js(`document.querySelector('input').focus()`))
 	// A page cancelling the paste event: nothing goes in, and the result says so.
 	browseStep(t, e, js(`document.querySelector('input').addEventListener('paste', (ev) => ev.preventDefault())`))
-	edit("Paste", "p", []string{}, "true|apple pie|", "the page cancelled the paste event, so nothing was inserted")
+	edit("Paste", "p", []string{}, "true|apple pie|apple pie", "the page cancelled the paste event, so nothing was inserted")
 }
