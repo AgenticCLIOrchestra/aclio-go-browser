@@ -416,13 +416,21 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   items come from the page's accessibility tree (iframes included) in DOM order, VoiceOver Utility's default
   ([Web › Navigation](https://support.apple.com/guide/voiceover/navigation-tab-cpvouwebnavigation/mac)): static text,
   and each element read as one item (heading, link, button, image, form control, list item, cell, anything
-  focusable); generic containers and paragraphs give their contents in their place. An image with no name (an
-  `<img>` without alt text, an unlabelled `<svg>`) is no item: "Navigate Images" is "With Descriptions" by default,
-  "VoiceOver navigates only to images with alt text". `Preset.VoiceOverNavigateImages`
-  (`session.SetVoiceOverNavigateImages`) changes it: "never" makes no image an item (an image that takes focus stays
-  one, as any focusable element), "always" makes an image without alt text one too, said as "image" ("graphic" for an
-  `<svg>` Chromium keeps as `SvgRoot`) (an `<img alt="">` is presentational to Chromium, never an item). The
-  rotor's Images list and Quick Nav's G are unchanged by it (Apple doesn't say they change; low confidence).
+  focusable); generic containers and paragraphs give their contents in their place. "Navigate Images" is "With
+  Descriptions" by default, "VoiceOver navigates only to images with alt text", which is to say images Chrome hands
+  a description (`AXDescription`). An `<img>` without alt text has one: Chromium's `accessibilityLabel`
+  (`ax_platform_node_cocoa.mm`) gives an image with an empty name "the base part of the filename", its URL tail (see
+  **Unlabeled images** below), so the cursor lands on it, said by that tail then "image": `<img
+  src="/img/red%20apple.png?v=2">` is "/red%20apple.png?v=2", "image", spoken through VoiceOver's punctuation
+  setting ("slash red percent 20apple.png?v equals 2" at Some, the default). TetraLogical heard "file src name +
+  'image'" for it with VO+ArrowRight and no settings changed (macOS 15.5, Chrome 139); medium confidence that "With
+  Descriptions" lands on it, as no recording shows how VoiceOver tells a description from a URL. An image with no name
+  and no URL (an unlabelled `<svg>`, `role="img"` on a `<div>`) has none and is no item.
+  `Preset.VoiceOverNavigateImages` (`session.SetVoiceOverNavigateImages`) changes it: "never" makes no image an item
+  (an image that takes focus stays one, as any focusable element), "always" makes every image one, one with neither
+  a name nor a URL said as "image" ("graphic" for an `<svg>` Chromium keeps as `SvgRoot`) (an `<img alt="">` is
+  presentational to Chromium, never an item). The rotor's Images list and Quick Nav's G are unchanged by it (Apple
+  doesn't say they change; low confidence).
   **No-break spaces:** a text run made only of no-break spaces (U+00A0) is a stop of its own, said "space"
   (`voWords["space"]`, English by default): `<p>Call<span>&nbsp;</span>now</p>` is "Call", "space", "now", and a
   `::before { content: "\00a0" }` the same. Chromium exposes such runs, an `&nbsp;` or a pseudo-element's, as
@@ -449,11 +457,13 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   descriptions, open the context menu." to its name (after ". " when it has one: "the. To get missing image
   descriptions, open the context menu."), which VoiceOver gets as its description, so under "With Descriptions" the
   cursor lands on it ("To get missing image descriptions, open the context menu.", "Unlabeled graphic"). Every
-  other one is silently eligible: no prompt, still skipped under "With Descriptions", said by its file name and
-  "Unlabeled graphic" under "always" (low confidence on that pair). Both are "Unlabeled graphic" (Chrome's
-  `IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION`, not lowercased) in focus speech, the cursor, the rotor's Images list
-  ("Unlabeled graphic" alone for a silently eligible one), VO+Command+G, Quick Nav's G and i, hints ("You are
-  currently on an Unlabeled graphic, …") and VO+Fn+F3. A link or document that holds exactly one such image (within
+  other one is silently eligible: no prompt and no name, so Chrome hands VoiceOver its URL tail as its description,
+  as for any `<img>` without alt text, and the cursor lands on it under "With Descriptions" too ("/b.png",
+  "Unlabeled graphic"; medium confidence for the pair, `accessibilityLabel` and `accessibilityRoleDescription` each
+  giving its part). Both are "Unlabeled graphic" (Chrome's `IDS_AX_UNLABELED_IMAGE_ROLE_DESCRIPTION`, not
+  lowercased) in focus speech, the cursor, the rotor's Images list ("/b.png Unlabeled graphic" for a silently
+  eligible one), VO+Command+G, Quick Nav's G and i, hints ("You are currently on an Unlabeled graphic, …") and
+  VO+Fn+F3. A link or document that holds exactly one such image (within
   three levels, no other node with a name; a link named by `aria-label` isn't) has the image's status too, as Chrome
   sets it on the container: a link whose only content is such an image is read with the image's name and
   "Unlabeled graphic" in place of "link", since `accessibilityRoleDescription` looks at the status alone. The wording
@@ -482,6 +492,22 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
   `Preset.VoiceOverLocale` (Chrome's language) the prompt is VoiceOver's and the role Windows' string, which some
   languages word otherwise than the Mac's (`preset.NVDAUnlabeledImageRoleIn`, message 7533959249147584474). G doesn't stop on a graphic
   inside a link, as it doesn't on one with alt text there.
+  **The URL tail** is what Chromium's `-[AXPlatformNodeCocoa accessibilityLabel]` returns for an image (Chromium's
+  `isImage`: an image role, no canvas fallback, no children) whose name is empty: `url.substr(url.rfind('/'))` of
+  Blink's `kUrl` (`AXNodeObject::Url`: an `<img>`'s resolved `src`, or the `srcset` candidate chosen), so everything
+  from the last '/' on, the slash kept (although Chromium's comment says "baz.png"), with the query and fragment,
+  nothing percent-decoded; the whole URL when it has no '/', "/" for a path ending in one.
+  `https://example.com/img/red%20apple.png?v=2#x` gives "/red%20apple.png?v=2#x". A `data:` or `blob:` URL is no
+  exception: Blink serialises `kUrl` whole, cut to 10,000 UTF-8 bytes (`kMaxStringAttributeLength`, `ax_object.cc`),
+  so an inline SVG's `…height='10'/%3E` gives "/%3E" and a base64 one the piece of base64 after its last '/' (low
+  confidence in what VoiceOver says for it: no recording). Only an `<img>` has a `kUrl`: `role="img"` on a `<div>`,
+  an `<svg>` and an image Chrome gives its prompt or a custom label names get no tail. VoiceOver reads it everywhere
+  it reads the image's name: the cursor, focus speech (Tab to `<img src="/img/team-photo.jpg" tabindex=0>` is
+  "/team-photo.jpg", "Unlabeled graphic"), the rotor's Images list, the Item Chooser, VO+Command+G, Quick Nav, VO+Fn+F3
+  and VO+Fn+F4 (`voImageURLTail` in `session/voiceover.go`). How VoiceOver pronounces the slash and the query is low
+  confidence: it goes through VoiceOver's punctuation setting as any text ("slash team-photo.jpg" at Some). NVDA is
+  unchanged: its buffer names an unlabelled image in a link, or a focusable one, by its own `getNameForURL` rules
+  ("team-photo", see **Links and graphics without a name** below), and its focus speech has no URL.
 
   "Navigate webpages by" is "DOM order" by default; `Preset.VoiceOverNavigateBy` (`session.SetVoiceOverNavigateBy`)
   set to "grouping items" moves by paragraph-level groups instead (see **Grouping items** below). A list, table, row,

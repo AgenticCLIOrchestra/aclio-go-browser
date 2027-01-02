@@ -17,13 +17,16 @@ import (
 // VoiceOverWebRotor):
 //
 //   - Navigate Images: With Descriptions (the default) is an image item for
-//     the VoiceOver cursor only when it has a name (alt text); Never makes
-//     no image an item (a focusable one aside: it takes focus, as any
-//     control); Always makes an image without a name one too, said as
-//     "image" (voImageSkipped). The rotor's Images list and Quick Nav's G
-//     are unchanged. The first image in a frame Chrome's image annotator
-//     makes eligible has a name, Chrome's prompt, so it is an item under
-//     With Descriptions too (voimage.go).
+//     the VoiceOver cursor only when Chrome hands it a description: a name
+//     (alt text), or for an <img> without one its URL tail
+//     (voImageURLName, Chromium's accessibilityLabel; medium confidence
+//     that the setting counts it); Never makes no image an item (a
+//     focusable one aside: it takes focus, as any control); Always makes an
+//     image with neither one too, said as "image" (voImageSkipped). The
+//     rotor's Images list and Quick Nav's G are unchanged. The first image
+//     in a frame Chrome's image annotator makes eligible has a name,
+//     Chrome's prompt, so it is an item under With Descriptions too
+//     (voimage.go).
 //   - Enable Web Announcements: with it off, VoiceOver says nothing for a
 //     live region's change (liveSaid) or an ariaNotify call, doesn't cut
 //     itself off for them, and its Notifications menu (VO+N) doesn't list

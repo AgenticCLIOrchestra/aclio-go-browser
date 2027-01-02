@@ -595,6 +595,41 @@ func voImageFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedElem
 	return out
 }
 
+// voImageURLFocused is focused element fe as VoiceOver reads it when it is an
+// image with no name: a copy named by the URL tail Chromium's
+// accessibilityLabel gives VoiceOver (voImageURLName, from the node's own
+// accessibility node: its url property and children), so Tab to <img
+// src="/img/team-photo.jpg" tabindex=0> says "/team-photo.jpg", "image"
+// (a silently eligible one with its role word "Unlabeled graphic"); fe
+// itself otherwise, a named one (an eligible image has Chrome's prompt,
+// voImageFocused, a labelled one its custom label) included. fe is never
+// changed: NVDA reads the same element, and names an image from a URL by
+// its own rules (nameForURL) in its buffer alone.
+func voImageURLFocused(a *announcer, fe *preset.FocusedElement) *preset.FocusedElement {
+	if a == nil || a.cdp == nil || fe == nil || fe.Ignored || fe.NodeID == 0 || strings.TrimSpace(derefString(fe.Name)) != "" {
+		return fe
+	}
+	if role := derefString(fe.Role); !voIsImage(role) && fe.ChromeRole != voSvgRole {
+		return fe
+	}
+	var tree struct {
+		Nodes []cdpAXNode `json:"nodes"`
+	}
+	if cdpSend(a.cdp, "Accessibility.getPartialAXTree", map[string]any{"backendNodeId": fe.NodeID, "fetchRelatives": false}, &tree) != nil || len(tree.Nodes) == 0 {
+		return fe
+	}
+	t := voTreeOf(tree.Nodes[:1])
+	nd := t.nodes[0]
+	nd.children = make([]int, len(tree.Nodes[0].ChildIDs)) // its children, not fetched, counted
+	s := voImageURLName(nd)
+	if s == "" {
+		return fe
+	}
+	c := *fe
+	c.Name = &s
+	return &c
+}
+
 // nvdaImageRole reports whether a node of role role (CDP's role, internal
 // when internal is set) is Chromium's kImage, the one role Chrome on Windows
 // gives an unlabeled image's role description to: an <img> or role="img",

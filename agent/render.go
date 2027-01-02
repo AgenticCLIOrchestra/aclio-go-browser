@@ -987,7 +987,7 @@ func voiceOverWebDiffGuide(p preset.Preset) string {
 	case preset.VoiceOverImagesNever:
 		lines = append(lines, `VoiceOver's "Navigate Images" is "never": the VoiceOver cursor (VO+ArrowRight / VO+ArrowLeft) skips every image, with alt text or not.`)
 	case preset.VoiceOverImagesAlways:
-		lines = append(lines, `VoiceOver's "Navigate Images" is "always": the VoiceOver cursor also stops on images without alt text, said as "image".`)
+		lines = append(lines, `VoiceOver's "Navigate Images" is "always": the VoiceOver cursor also stops on images with no description, neither alt text nor a src (an unlabelled <svg>, role="img" on a <div>), said as "image". An <img> without alt text it reaches either way, said by the tail of its src ("/photo.jpg").`)
 	}
 	if p.VoiceOverWebAnnouncementsOff {
 		lines = append(lines, `VoiceOver's web announcements are off: it says nothing when a live region changes or the page calls ariaNotify (NVDA still speaks them), except a role=status under the VoiceOver cursor, and VO+N doesn't list them. "Toggle announcements for web region" (the Commands menu's Web category) can't bring them back while this setting is off.`)

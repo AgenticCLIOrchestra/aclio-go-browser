@@ -1132,10 +1132,16 @@ func browseField(b *vbuf, i int) preset.BrowseField {
 	// Only when Chrome gives no name: an eligible image (and a link holding
 	// one) has Chrome's prompt as its name (nvdaAnnotateNodes), a silently
 	// eligible one none.
+	// VoiceOver's buffer names an unnamed image by Chromium's own rule
+	// instead, in every image (a silently eligible one included), its URL
+	// tail (voImageURLName: "/team-photo.jpg"), which its rotor, Item
+	// Chooser, find commands and Quick Nav read; NVDA's never takes it.
 	switch {
 	case (f.Role == "link" || !b.voiceOver && preset.NVDABrowseRole(f) == "LINK") && f.Name == "" && !preset.NVDAUsefulContent(f.Content):
 		f.Content = nameForURL(ax.URL)
-	case (f.Role == "image" || f.Role == "img" || !b.voiceOver && preset.NVDABrowseRole(f) == "GRAPHIC") && f.Name == "" && f.Content == "":
+	case b.voiceOver && voIsImage(f.Role) && f.Name == "" && f.Content == "":
+		f.Content = voImageURLName(voNode{role: f.Role, url: ax.URL, children: b.nodes[i].children})
+	case !b.voiceOver && (f.Role == "image" || f.Role == "img" || preset.NVDABrowseRole(f) == "GRAPHIC") && f.Name == "" && f.Content == "":
 		if l := linkAncestor(b, i); l >= 0 {
 			f.Content = nameForURL(axFromNode(b.nodes[l].ax).URL)
 		} else if isFocusable(b, i) {
