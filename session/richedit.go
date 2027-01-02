@@ -12,9 +12,11 @@ import (
 // editor through Chromium's text, with its fields, not as plain text
 // (Ia2Web's Editor and its compound TextInfo). Moving the caret by line
 // reads the line as browse mode reads one, the fields entered and left on
-// the way said ("heading level 2", "list with 2 items", "link", "out of
-// list"); by character or word, the character or word, the fields entered
-// and left said as moving by character does in browse mode. The lines are
+// the way said ("heading level 2", "list", "link", "out of list"); by
+// character or word, the character or word, the fields entered and left
+// said as moving by character does in browse mode. The fields are the
+// editor objects' (editorFields), not the browse mode buffer's: no item
+// count, clickable, aria-current or placeholder. The lines are
 // the virtual buffer's, so a block's margin isn't a blank line. The
 // editor's speech keeps its own containers, table cell and format cache,
 // as NVDA's editor object does, forgotten when focus moves. The text is
@@ -206,12 +208,72 @@ func fieldTextBefore(a *announcer, nodeObj string, field int) int {
 	return res.Result.Value
 }
 
+// richVbuf is NVDA's buffer of the page with the fields inside the focused
+// editor (backend id editor) as the editor's own text gives them
+// (editorFields), which the editor's speech and braille read.
+func richVbuf(a *announcer, editor int) (*vbuf, error) {
+	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
+	if err != nil {
+		return nil, err
+	}
+	if ed, ok := buf.byBackend[editor]; ok {
+		editorFields(buf, ed)
+	}
+	return buf, nil
+}
+
+// editorFields makes the fields of buf's nodes inside editor ed (its node
+// index; ed's own kept) those NVDA reads the focused editor with: its
+// compound text's (compoundDocuments' CompoundTextInfo._getControlFieldForObject,
+// ia2TextMozilla's MozillaCompoundTextInfo), not the browse mode buffer's
+// (gecko_ia2's _normalizeControlField). That field has the object's
+// _childcount and no _childcontrolcount, so a list says no "with N items"
+// and shows no count in braille (Items cleared); no clickable state,
+// aria-current or placeholder, which only the buffer adds; and a button
+// that isn't editable in an editable parent (an address chip, NVDA #16631)
+// has its name as its content, its line's text too. Its level (from the
+// object's position info), role, states and description stay as they are.
+// The buffer, built for this, is changed in place: browse mode and
+// VoiceOver build their own.
+func editorFields(buf *vbuf, ed int) {
+	for i := range buf.nodes {
+		if i == ed || !buf.isInside(i, ed) {
+			continue
+		}
+		f := &buf.nodes[i].field
+		f.Items = 0
+		f.Clickable = false
+		f.Current, f.Placeholder = nil, nil
+		if f.Role != "button" || axEditable(buf.nodes[i].ax) || f.Name == "" {
+			continue
+		}
+		p := buf.nodes[i].parent
+		for p >= 0 && buf.nodes[p].ax.Ignored {
+			p = buf.nodes[p].parent
+		}
+		if p < 0 || !axEditable(buf.nodes[p].ax) || f.Content == f.Name && f.ContentParts == nil {
+			continue
+		}
+		f.Content, f.ContentParts = f.Name, nil
+		for l := range buf.lines {
+			for j, s := range buf.lines[l].segs {
+				if s.node == i && s.field {
+					buf.lines[l].segs[j].text = f.Name
+				}
+			}
+		}
+	}
+}
+
 // richEditSpeech says what NVDA says after a caret move of kind in the
 // focused editor, and reports false when it can't (the caret not placed in
 // the buffer: then the field's plain text is read instead).
 func richEditSpeech(a *announcer, kind editKind) bool {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
+	if a.last == nil {
+		return false
+	}
+	buf, err := richVbuf(a, a.last.NodeID)
 	if err != nil || a.last == nil {
 		return false
 	}
@@ -302,7 +364,7 @@ func richCaretLine(a *announcer, buf *vbuf, id, ed int) (l, off int, ok bool) {
 // editor's speech state (started anew for another editor).
 func richObjectLine(a *announcer, fe *preset.FocusedElement) {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
+	buf, err := richVbuf(a, fe.NodeID)
 	if err != nil {
 		return
 	}
@@ -342,7 +404,10 @@ func richLine(a *announcer, buf *vbuf, l int) {
 // moves to the last chunk's start. It returns how many chunks it read.
 func richSayAll(a *announcer) int {
 	st := a.nvda
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
+	if a.last == nil {
+		return 0
+	}
+	buf, err := richVbuf(a, a.last.NodeID)
 	if err != nil || a.last == nil {
 		return 0
 	}
@@ -453,7 +518,7 @@ func richTextOf(a *announcer) richText {
 	if a.last == nil {
 		return richText{}
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
+	buf, err := richVbuf(a, a.last.NodeID)
 	if err != nil {
 		return richText{}
 	}
@@ -647,7 +712,10 @@ func richTableKey(a *announcer, k key) string {
 		messageNVDA(a, tr(a, "Not in a table cell"))
 		return "The editor's caret isn't in a table cell: nothing moved."
 	}
-	buf, err := buildVbuf(a.cdp, settingsOf(a), contentLangsOf(a), browserSpellOn(a), nvdaImages(a))
+	if a.last == nil {
+		return notInCell()
+	}
+	buf, err := richVbuf(a, a.last.NodeID)
 	if err != nil || a.last == nil {
 		return notInCell()
 	}

@@ -287,10 +287,14 @@ func roleOfNVDA(e element) nvdaRole {
 	if e.role == "math" && e.state.MathGraphic {
 		return nvdaRoles["image"]
 	}
-	if e.role == "generic" && !e.state.Editable {
+	if e.role == "generic" && (!e.state.Editable || e.focusable) {
 		// Chrome's IA2 roles for what has no ARIA role: a generic container
 		// (a <div> or <span>) is an IA2_ROLE_SECTION, "section" to NVDA;
-		// Chromium's internal roles map as its MSAA / IA2 roles do.
+		// Chromium's internal roles map as its MSAA / IA2 roles do. A
+		// focusable one that is editable (a plain <div contenteditable>, the
+		// editor itself) is one too (NVDA's test_i7562: "section  multi
+		// line  editable  before"); the editable containers inside an
+		// editor, which aren't focusable, keep no role.
 		switch e.chromeRole {
 		case "":
 			return nvdaRole{"SECTION", "section"}
@@ -351,6 +355,15 @@ func roleOfNVDA(e element) nvdaRole {
 		}
 	}
 	return nvdaRoles[e.role]
+}
+
+// genericEditorNVDA reports whether e, of NVDA role r, is a focusable
+// editable generic element, a plain <div contenteditable> with no role:
+// Chromium's IA2_ROLE_SECTION with IA2_STATE_EDITABLE and
+// IA2_STATE_MULTI_LINE, whose EDITABLE NVDA keeps as it is focusable and
+// not an edit field ("section  multi line  editable").
+func genericEditorNVDA(e element, r nvdaRole) bool {
+	return r.kind == "SECTION" && e.role == "generic" && e.focusable && e.state.Editable
 }
 
 func hasPopup(e element) bool {
@@ -1818,15 +1831,22 @@ func statesNVDA(loc *nvdalocale.Locale, set NVDASettings, e element, r nvdaRole,
 			add(31, "sorted")
 		}
 	}
-	if st.Multiline {
+	// A focusable editable generic element (a plain <div contenteditable>)
+	// is a non-atomic text field root to Chromium (AXNodeData::IsTextField),
+	// multi line as a contenteditable is, so IA2_STATE_MULTI_LINE
+	// (ax_platform_node_win.cc), which CDP doesn't report for it: NVDA's
+	// test_i7562 hears "section  multi line  editable".
+	if st.Multiline || genericEditorNVDA(e, r) {
 		add(20, "multi line")
 	}
-	// An editable root web area (designMode="on") or combo box (an <input>
-	// with role="combobox" or a list): Chromium's IA2_STATE_EDITABLE on a
-	// focusable DOCUMENT or COMBOBOX, whose EDITABLE NVDA drops only on an
-	// EDITABLETEXT or an object that isn't focusable (_processPositiveStates).
-	// A native Windows dialog's combo box (Win32) has no IA2 states.
-	if st.Editable && !st.Win32 && ((r.kind == "DOCUMENT" && e.chromeRole == "RootWebArea") || r.kind == "COMBOBOX") {
+	// An editable root web area (designMode="on"), combo box (an <input>
+	// with role="combobox" or a list) or focusable generic element (a plain
+	// <div contenteditable>, a SECTION): Chromium's IA2_STATE_EDITABLE on a
+	// focusable DOCUMENT, COMBOBOX or SECTION, whose EDITABLE NVDA drops
+	// only on an EDITABLETEXT or an object that isn't focusable
+	// (_processPositiveStates). A native Windows dialog's combo box (Win32)
+	// has no IA2 states.
+	if st.Editable && !st.Win32 && ((r.kind == "DOCUMENT" && e.chromeRole == "RootWebArea") || r.kind == "COMBOBOX" || genericEditorNVDA(e, r)) {
 		add(26, "editable")
 	}
 	if query {
