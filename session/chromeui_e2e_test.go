@@ -688,6 +688,76 @@ func TestE2EChromeContextMenuVoiceOver(t *testing.T) {
 		t.Errorf("Open Link in New Tab: results %q", results)
 	}
 
+	// A text field's menu: Cut, Undo and Select All run Chrome's editing
+	// commands on it as on Windows (and as Command+X, Z and A do), focus
+	// staying in the field, VoiceOver echoing the change as after the keys;
+	// the page's menu's Print… opens the print preview, VoiceOver saying it
+	// as after Command+P.
+	e := openAnnouncing(t, chromeUIServer(t), "/edit")
+	browseStep(t, e, nvdaMode(action.NVDAModeFocus), press("Tab")) // the field, all of it selected
+	field := func() string {
+		t.Helper()
+		v, err := e.active.Evaluate(`() => { const f = document.querySelector('input'); return (document.activeElement === f) + '|' + f.value + '|' + f.value.slice(f.selectionStart, f.selectionEnd); }`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.(string)
+	}
+	for _, c := range []struct {
+		item, typed string
+		vo          []string
+		field       string
+		result      string
+	}{
+		{"Cut", "cu", []string{"(lower pitch)", "apple pie"}, "true||", `Chrome's context menu: chose Cut, which cut "apple pie" to the clipboard (it holds "apple pie"), leaving the field holding ""; focus went back to the field.`},
+		{"Undo", "u", []string{"apple pie"}, "true|apple pie|apple pie", `Chrome's context menu: chose Undo, which undid the field's last edit: the field holds "apple pie" now; focus went back to the field.`},
+		{"Select All", "s", []string{"apple pie", "selected"}, "true|apple pie|apple pie", `Chrome's context menu: chose Select All, which selected all of the field's text ("apple pie"); focus went back to the field.`},
+	} {
+		if c.item == "Select All" {
+			browseStep(t, e, js(`const f = document.querySelector('input'); f.setSelectionRange(f.value.length, f.value.length)`))
+		}
+		if _, vo, _ := browseStep(t, e, press("VO+Shift+M")); strings.Join(vo, "|") != "menu|Emoji ampersand Symbols|menu item" {
+			t.Fatalf("%s: VO+Shift+M in the field: VoiceOver %q", c.item, vo)
+		}
+		if _, vo, _ := browseStep(t, e, typeKeys(c.typed)); len(vo) == 0 || vo[0] != c.item {
+			t.Errorf("%s: typing %q: VoiceOver %q", c.item, c.typed, vo)
+		}
+		_, vo, results := browseStep(t, e, press("Enter"))
+		if strings.Join(vo, "|") != strings.Join(c.vo, "|") {
+			t.Errorf("%s: VoiceOver %q, want %q (results %q)", c.item, vo, c.vo, results)
+		}
+		if got := field(); got != c.field {
+			t.Errorf("%s: the field is %q, want %q", c.item, got, c.field)
+		}
+		if voChromeMenuOpen(e) || chromeMenuOpen(e) || len(results) != 1 || results[0] != c.result {
+			t.Errorf("%s: menu %v / %v, results %q, want %q", c.item, voChromeMenuOpen(e), chromeMenuOpen(e), results, c.result)
+		}
+		if c.item == "Cut" && e.nvda.clipboard != "apple pie" {
+			t.Errorf("Cut: the clipboard holds %q", e.nvda.clipboard)
+		}
+	}
+	// The page's menu, from the paragraph before the field (the page's
+	// first item): Print….
+	if _, vo, results := browseStep(t, e, js(`document.activeElement.blur()`), press("VO+Shift+Home")); len(vo) == 0 || vo[len(vo)-1] != "Intro" {
+		t.Errorf("VO+Shift+Home: VoiceOver %q, results %q", vo, results)
+	}
+	if _, vo, results := browseStep(t, e, press("VO+Shift+M")); len(vo) == 0 || vo[0] != "menu" || len(results) != 1 || !strings.Contains(results[0], "(the page's menu)") {
+		t.Fatalf("VO+Shift+M on the paragraph: VoiceOver %q, results %q", vo, results)
+	}
+	browseStep(t, e, typeKeys("pr"))
+	opened := []string{"Print", "dialog", "Print", "button"}
+	_, vo, results := browseStep(t, e, press("Enter"))
+	if len(vo) < 4 || !slices.Equal(vo[:4], opened) || !dialogOpen(gateOf(e)) || voChromeMenuOpen(e) {
+		t.Errorf("Print…: VoiceOver %q, want %q first; dialog %v", vo, opened, dialogOpen(gateOf(e)))
+	}
+	if len(results) != 1 || !strings.HasPrefix(results[0], "Chrome's context menu: chose Print…, and Chrome opened its print preview") {
+		t.Errorf("Print…: results %q", results)
+	}
+	browseStep(t, e, press("Escape"))
+	if dialogOpen(gateOf(e)) {
+		t.Error("Escape didn't close the print preview")
+	}
+
 	// The button cancels contextmenu: no Chrome menu, and the result says so.
 	browseStep(t, b, press("Tab"))
 	_, _, results = browseStep(t, b, press("VO+Shift+M"))

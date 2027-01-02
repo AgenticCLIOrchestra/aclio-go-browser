@@ -1054,8 +1054,14 @@ so NVDA's feed is empty for it. VoiceOver is a separate program: its keys work w
     first enabled item, each item as its title then "menu item". ArrowUp / ArrowDown move between the enabled items,
     wrapping; letters typed close together, or in one `type` action, select the first enabled item starting with them
     (type-select); Return or Space chooses, and the items do what NVDA's do (Open Link in New Tab opens a background
-    tab), except Print…, Undo, Redo, Cut, Paste and Match Style and Select All, which Windows' menu alone runs: here
-    they still close the menu saying they aren't simulated; Escape closes, focus back where it was, VoiceOver saying nothing more. Every key goes to the menu, reaching
+    tab): Print… opens Chrome's print preview as Command+P does (VoiceOver saying "Print", "dialog", "Print",
+    "button"), and a text field's Undo, Redo, Cut, Copy, Paste, Paste and Match Style (the clipboard's plain text, as
+    Paste) and Select All run Chrome's editing commands on it, the page getting its `cut` and `paste` events and able to
+    cancel them. Focus stays in the field, and VoiceOver echoes the change as after Command+Z, Shift+Command+Z,
+    Command+X, Command+V or Command+A (from the field's value change Chromium posts, `computeTextEdit`): the pasted
+    text, the cut or undone text as "When deleting text" has it, the selection; Copy says nothing. The result says what
+    happened, as Windows' does ("Chrome's context menu: chose Cut, which cut "apple pie" to the clipboard…"), a cancelled
+    `cut` or `paste` too; Escape closes, focus back where it was, VoiceOver saying nothing more. Every key goes to the menu, reaching
     neither NVDA nor the page; NVDA hears only what a chosen item does to the page. Only "Search with Google Lens" and
     VoiceOver's "menu" / "menu item" are low confidence (`chromeMenus`, `chromeUIWords` in `session/chromeui.go`); the
     Mac's own items (Look Up, the text services) aren't simulated. On a pop-up button (a button with `aria-haspopup` other
@@ -3756,7 +3762,9 @@ From Apple's VoiceOver guide (navigation and general commands):
   as the context menu's are said, with its key equivalent as VoiceOver reads it and "submenu" for an item that opens
   one ("New Tab", "Command-T", "menu item"; "Find", "menu item", "submenu"). ArrowUp / ArrowDown move through the
   enabled items, wrapping (Back and Forward with no page to go to, Reopen Closed Tab with no closed tab and Stop are
-  dimmed and skipped); letters typed close together, or in one `type` action, select the first enabled item starting
+  dimmed and skipped, and so are the Edit items whose command doesn't apply as the menu opens: Cut and Delete with no
+  text selected in an editable field, Copy with no text selected, Undo and Redo outside an editable field, Paste and
+  Paste and Match Style outside one or with the clipboard empty); letters typed close together, or in one `type` action, select the first enabled item starting
   with them; ArrowRight, Return, Space or VO+Space on an item with a submenu opens it (Edit's Find, Spelling and
   Grammar, Substitutions, Transformations, Speech; View's Developer), ArrowLeft or Escape closes it; ArrowRight /
   ArrowLeft on another item open the next / previous menu, saying its title and first item. Escape closes a menu,
@@ -3764,7 +3772,15 @@ From Apple's VoiceOver guide (navigation and general commands):
   chooses an item, the bar closing: New Tab, Reopen Closed Tab and History's recently closed tabs (by address),
   Open Location… (the address bar, as Command+L), Close Tab, Print… (Chrome's print preview, as Command+P), Find… /
   Find Next / Find Previous, Reload This Page,
-  Home, Back, Forward, Select Next Tab and Select Previous Tab run Chrome's commands as their keys do; the other items
+  Home, Back, Forward, Select Next Tab and Select Previous Tab run Chrome's commands as their keys do. The Edit menu's
+  Undo (Command-Z), Redo (Shift-Command-Z), Cut (Command-X), Copy (Command-C), Paste (Command-V), Paste and Match
+  Style (Shift-Command-V), Delete and Select All (Command-A) run Chrome's `undo:`, `redo:`, `cut:`, `copy:`, `paste:`,
+  `pasteAndMatchStyle:`, `delete:` and `selectAll:` on the page's focus, as the context menu's items do: the page gets
+  its `cut` and `paste` events and can cancel them, Delete deletes the field's selection (medium confidence: Chrome's
+  `IDC_CONTENT_CONTEXT_DELETE`, AppKit's `delete:`), Select All outside a field selects the page's text, focus stays
+  where it was, and VoiceOver echoes the field's change as after the keys (the pasted text, the cut, deleted or undone
+  text as "When deleting text" has it; Copy says nothing). The result says what happened ("Chrome's menu bar: chose
+  Edit > Paste, which inserted …"). The other items
   aren't simulated, and the result says what Chrome (or macOS, for the Apple menu) would do. VO+M again right after
   VO+M is VO-M-M (the status menus, below); later it goes back to the Apple menu. Every key goes to the bar, reaching
   neither NVDA nor the page; NVDA hears only what a chosen command does. Left out: separators, the Option-key

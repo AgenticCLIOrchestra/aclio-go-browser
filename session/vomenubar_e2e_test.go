@@ -1,6 +1,7 @@
 package session
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,8 +14,9 @@ import (
 // wrapping), type-select, submenus, Escape closing a menu and then the bar,
 // and VO+M right after VO+M going to the status menus. Every key goes to the
 // bar: NVDA hears nothing and the page gets no key. Its common commands run
-// as their keys do: New Tab, Close Tab, Back, Find…; the others aren't
-// simulated.
+// as their keys do: New Tab, Close Tab, Back, Find…, Print…, and on a field
+// the Edit menu's Select All, Copy, Paste and Undo, with VoiceOver's echo;
+// the others aren't simulated.
 func TestE2EVoiceOverMenuBar(t *testing.T) {
 	e2e(t)
 	srv := chromeUIServer(t)
@@ -72,7 +74,11 @@ func TestE2EVoiceOverMenuBar(t *testing.T) {
 	typed("typing op", []string{"Open File…", "Command-O", "menu item"}, "op")
 	typed("typing reo: Reopen Closed Tab is dimmed", nil, "reo")
 	step("ArrowDown skips the dimmed Reopen Closed Tab", []string{"Open Location…", "Command-L", "menu item"}, "ArrowDown")
-	step("ArrowRight opens Edit", []string{"Edit", "menu bar item", "Undo", "Command-Z", "menu item"}, "ArrowRight")
+	// Edit, with no field focused and nothing selected: Undo, Redo, Cut,
+	// Copy, Paste, Paste and Match Style and Delete are dimmed.
+	step("ArrowRight opens Edit", []string{"Edit", "menu bar item", "Select All", "Command-A", "menu item"}, "ArrowRight")
+	step("ArrowUp wraps past the dimmed editing items", []string{"Speech", "menu item", "submenu"}, "ArrowUp")
+	step("ArrowDown", []string{"Select All", "Command-A", "menu item"}, "ArrowDown")
 	typed("typing f", []string{"Find", "menu item", "submenu"}, "f")
 	step("ArrowRight opens Find's submenu", []string{"Search the Web…", "Option-Command-F", "menu item"}, "ArrowRight")
 	step("ArrowLeft closes it", []string{"Find", "menu item", "submenu"}, "ArrowLeft")
@@ -192,4 +198,70 @@ func TestE2EVoiceOverMenuBar(t *testing.T) {
 	if dialogOpen(gateOf(b)) {
 		t.Error("Escape didn't close the print preview")
 	}
+
+	// The Edit menu on a field: Select All, Copy, Paste and Undo run
+	// Chrome's selectAll:, copy:, paste: and undo: on it, as Command+A, C, V
+	// and Z do; focus stays in the field, and VoiceOver echoes the change as
+	// after the keys (Copy changes nothing: no echo). Undo and Redo are
+	// enabled in the field, Cut, Copy and Delete with text selected there,
+	// Paste with text on the clipboard.
+	e := openAnnouncing(t, srv, "/edit")
+	browseStep(t, e, nvdaMode(action.NVDAModeFocus), press("Tab"))
+	field := func() string {
+		t.Helper()
+		v, err := e.active.Evaluate(`() => { const f = document.querySelector('input'); return (document.activeElement === f) + '|' + f.value + '|' + f.value.slice(f.selectionStart, f.selectionEnd); }`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.(string)
+	}
+	caretAtEnd := func() {
+		t.Helper()
+		browseStep(t, e, js(`const f = document.querySelector('input'); f.setSelectionRange(f.value.length, f.value.length)`))
+	}
+	// edit opens Edit (on Undo, the field's first enabled item), selects
+	// item (typed), chooses it, and checks VoiceOver's echo, the field
+	// (focused, its text, its selection) and the result.
+	edit := func(item, typed string, wantVO []string, wantField, wantResult string) {
+		t.Helper()
+		if _, vo, _ := browseStep(t, e, press("VO+M"), typeKeys("e"), press("ArrowDown")); !strings.HasSuffix(strings.Join(vo, "|"), "|Edit|menu bar item|Undo|Command-Z|menu item") {
+			t.Errorf("Edit > %s: Edit opened on %q, want Undo", item, vo)
+		}
+		if typed != "" {
+			// Each letter typed selects the first item starting with the
+			// letters so far ("c" Cut, "co" Copy).
+			if _, vo, results := browseStep(t, e, typeKeys(typed)); !slices.Contains(vo, item) || len(results) == 0 || !strings.Contains(results[len(results)-1], `"Edit > `+item+`"`) {
+				t.Errorf("Edit > %s: typing %q: VoiceOver %q, results %q", item, typed, vo, results)
+			}
+		}
+		_, vo, results := browseStep(t, e, press("Enter"))
+		if strings.Join(vo, "|") != strings.Join(wantVO, "|") {
+			t.Errorf("Edit > %s: VoiceOver %q, want %q (results %q)", item, vo, wantVO, results)
+		}
+		if got := field(); got != wantField {
+			t.Errorf("Edit > %s: the field is %q, want %q", item, got, wantField)
+		}
+		if voChromeMenuOpen(e) || len(results) != 1 || !strings.HasPrefix(results[0], "Chrome's menu bar: chose Edit > "+item) || !strings.Contains(results[0], wantResult) || strings.Contains(results[0], "isn't simulated") {
+			t.Errorf("Edit > %s: menu bar %v, results %q, want %q", item, voChromeMenuOpen(e), results, wantResult)
+		}
+	}
+	caretAtEnd()
+	edit("Select All", "s", []string{"apple pie", "selected"}, "true|apple pie|apple pie", `which selected all of the field's text ("apple pie"); focus went back to the field.`)
+	edit("Copy", "co", []string{}, "true|apple pie|apple pie", `which copied "apple pie" to the clipboard`)
+	if e.nvda.clipboard != "apple pie" {
+		t.Errorf("Edit > Copy: the clipboard holds %q", e.nvda.clipboard)
+	}
+	caretAtEnd()
+	edit("Paste", "p", []string{"apple pie"}, "true|apple pieapple pie|", `which inserted "apple pie" from the clipboard into the field; focus went back to it.`)
+	edit("Undo", "", []string{"(lower pitch)", "apple pie"}, "true|apple pie|", `which undid the field's last edit: the field holds "apple pie" now`)
+	// With the caret collapsed, Cut, Copy and Delete are dimmed: typing "c"
+	// lands on nothing.
+	browseStep(t, e, press("VO+M"), typeKeys("e"), press("ArrowDown"))
+	if _, vo, results := browseStep(t, e, typeKeys("c")); len(vo) != 0 || len(results) != 1 || !strings.Contains(results[0], "no enabled item starts with") {
+		t.Errorf("typing c with no selection: VoiceOver %q, results %q", vo, results)
+	}
+	browseStep(t, e, press("Escape"), press("Escape"))
+	// A page cancelling the paste event: nothing goes in, and the result says so.
+	browseStep(t, e, js(`document.querySelector('input').addEventListener('paste', (ev) => ev.preventDefault())`))
+	edit("Paste", "p", []string{}, "true|apple pie|", "the page cancelled the paste event, so nothing was inserted")
 }

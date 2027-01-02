@@ -46,12 +46,12 @@ func TestChromeUI(t *testing.T) {
 		if !reflect.DeepEqual(acts, want) {
 			t.Errorf("simulated items %v, want %v", acts, want)
 		}
-		// Those Windows' menus alone run keep the Mac's "isn't simulated"
-		// wording (VoiceOver's menu shares the entries).
+		// The Mac's menu VoiceOver opens shares the entries and runs every
+		// item Windows' does: none keeps an "isn't simulated" wording.
 		for kind, items := range chromeMenus {
 			for _, it := range items {
-				if winOnlyActs[it.act] && it.what == "" {
-					t.Errorf("%s: %q runs on Windows alone, and doesn't say what Chrome would do on the Mac", kind, it.label)
+				if it.act != ctxNotSimulated && (it.what != "" || it.macWhat != "") {
+					t.Errorf("%s: %q is simulated, yet says what Chrome would do (%q, %q)", kind, it.label, it.what, it.macWhat)
 				}
 			}
 		}
@@ -210,8 +210,7 @@ func TestChromeUI(t *testing.T) {
 	// Windows' Print... asks for the print preview as Control+P does (the
 	// menu closing without speech: focus lands in the dialog), in the app
 	// menu and the page's and selection's context menus; the Mac's menu
-	// VoiceOver opens keeps Print… and the field's editing items not
-	// simulated, its results as they were.
+	// VoiceOver opens asks for it too, closing without a word.
 	t.Run("windows actions", func(t *testing.T) {
 		for _, c := range []struct {
 			open func(b *Browser)
@@ -247,34 +246,29 @@ func TestChromeUI(t *testing.T) {
 			t.Errorf("Print..., no screen reader: %q, %v", *msg, err)
 		}
 
-		// The Mac's menu: Print…, Cut, Undo, Redo, Paste and Match Style and
-		// Select All aren't simulated, as before.
-		for _, c := range []struct {
-			kind  string
-			title string
-			what  string
-		}{
-			{"page", "Print…", "open its print preview"},
-			{"selection", "Print…", "open its print preview"},
-			{"editable", "Undo", "undo the field's last edit"},
-			{"editable", "Redo", "redo the field's last undone edit"},
-			{"editable", "Cut", "cut the field's selection to the clipboard"},
-			{"editable", "Paste and Match Style", "paste the clipboard's text without its formatting"},
-			{"editable", "Select All", "select all of the field's text"},
-		} {
+		// The Mac's menu: Print… asks for the print preview as Command+P
+		// does, the menu closing for VoiceOver alone, saying nothing.
+		for _, kind := range []string{"page", "selection"} {
 			b := &Browser{printPreview: true}
 			b.announcer = &announcer{nvda: nvdaOf(b), gate: newDialogGate(), vo: &voState{}}
-			b.nvda.clipboard = "x"
-			m := newChromeMenu(contextMenuTarget{Kind: c.kind, Selected: true}, false, false, true)
+			m := newChromeMenu(contextMenuTarget{Kind: kind, Selected: true}, false, false, false)
 			m.mac = true
 			b.announcer.vo.chromeMenu = m
-			i := slices.IndexFunc(m.items, func(it chromeMenuItem) bool { return it.mac == c.title })
+			i := slices.IndexFunc(m.items, func(it chromeMenuItem) bool { return it.mac == "Print…" })
 			report := func(msg string) (*string, error) { return &msg, nil }
 			msg, err := chooseChromeMenuItem(b, b.announcer, func() {}, m, i, report)
-			want := "Chrome's context menu: chose " + c.title + ", which isn't simulated (Chrome would " + c.what + "): Chrome closed the menu, and focus went back where it was in the page."
-			if err != nil || msg == nil || *msg != want || voChromeMenuOpen(b) || b.printAsked != "" || len(b.announcer.said) != 0 {
-				t.Errorf("the Mac's %s: %v, %v, asked %q, said %v; want %q", c.title, msg, err, b.printAsked, b.announcer.said, want)
+			if err != nil || msg == nil || *msg != "" || voChromeMenuOpen(b) || b.printAsked != "Chrome's context menu: chose Print…" || len(b.announcer.said) != 0 {
+				t.Errorf("the Mac's %s menu's Print…: %v, %v, asked %q, said %v", kind, msg, err, b.printAsked, b.announcer.said)
 			}
+		}
+		// The editing items both menus run (runMenuEdit).
+		for _, act := range []chromeMenuAction{ctxCut, ctxCopy, ctxPaste, ctxPastePlain, ctxUndo, ctxRedo, ctxSelectAll, ctxDelete} {
+			if !menuEdits(act) {
+				t.Errorf("action %d isn't an editing command", act)
+			}
+		}
+		if menuEdits(ctxPrint) || menuEdits(ctxNotSimulated) {
+			t.Error("Print… or an item not simulated counted as an editing command")
 		}
 	})
 

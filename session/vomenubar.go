@@ -47,7 +47,11 @@ import (
 // key equivalent as VoiceOver reads it ("Command-T", voKeyEquivalent), "menu
 // item", and "submenu" for an item that opens one. Arrow keys skip the
 // dimmed items (Back and Forward with no page to go to, Reopen Closed Tab
-// with no closed tab, Stop with no load) as the context menu's do, and wrap.
+// with no closed tab, Stop with no load, and the Edit items whose command
+// doesn't apply as the menu opens: Cut and Delete with no text selected in
+// an editable field, Copy with no text selected, Undo and Redo outside an
+// editable field, Paste and Paste and Match Style outside one or with the
+// clipboard empty) as the context menu's do, and wrap.
 // Going right or left with a menu open opens the next or previous menu,
 // saying its title and its first item; ArrowRight, Return or VO-Space on an
 // item with a submenu opens the submenu, ArrowLeft or Escape closes it.
@@ -61,10 +65,18 @@ import (
 // closed tab in History, Open Location… (Command+L's address bar), Close Tab,
 // Find…, Find Next and Find Previous, Print… (Command+P's print preview,
 // opened once the action is done: printpreview.go), Reload This Page, Home,
-// Back, Forward, Select Next Tab and Select Previous Tab. The other items aren't simulated:
-// the result says what Chrome (or macOS) would do. Every key goes to the bar
-// (voChromeMenuKey, as for the context menu), reaching neither NVDA nor the
-// page; NVDA hears only what a chosen command does.
+// Back, Forward, Select Next Tab and Select Previous Tab. The Edit menu's
+// Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete and Select All
+// run Chrome's undo:, redo:, cut:, copy:, paste:, pasteAndMatchStyle:,
+// delete: and selectAll: (WebContents::Undo, Redo, Cut, Copy, Paste,
+// PasteAndMatchStyle, Delete, SelectAll; medium confidence for Delete, which
+// has no key equivalent) on the page's focus, as the context menu's items do
+// (runMenuEdit): the page gets its cut and paste events and can cancel them,
+// focus stays where it was, and VoiceOver echoes the field's text change as
+// for Command+V or Command+X (voMenuEditEcho). The other items aren't
+// simulated: the result says what Chrome (or macOS) would do. Every key goes
+// to the bar (voChromeMenuKey, as for the context menu), reaching neither
+// NVDA nor the page; NVDA hears only what a chosen command does.
 
 // macItem is an item that isn't simulated: what says what choosing it would
 // do, for the result.
@@ -75,6 +87,13 @@ func macItem(title, keyEq, what string) chromeMenuItem {
 // macCmd is an item that runs one of Chrome's simulated commands.
 func macCmd(title, keyEq string, cmd browserCommand, needs chromeMenuNeeds) chromeMenuItem {
 	return chromeMenuItem{mac: title, macKey: keyEq, cmd: cmd, needs: needs}
+}
+
+// macEdit is an Edit menu item that runs one of Chrome's editing commands on
+// the page's focus (act, as the context menu's items do: runMenuEdit),
+// enabled as needs has it.
+func macEdit(title, keyEq string, act chromeMenuAction, needs chromeMenuNeeds) chromeMenuItem {
+	return chromeMenuItem{mac: title, macKey: keyEq, act: act, needs: needs}
 }
 
 // macSub is an item opening a submenu: its items, none for a submenu that
@@ -145,14 +164,14 @@ func macMenuBarItems(closed []string) []chromeMenuItem {
 			macCmd("Print…", "⌘P", cmdPrint, needsNothing),
 		),
 		macSub("Edit", "",
-			macItem("Undo", "⌘Z", "undo the last edit"),
-			macItem("Redo", "⇧⌘Z", "redo the last undone edit"),
-			macItem("Cut", "⌘X", "cut the selection to the clipboard"),
-			macItem("Copy", "⌘C", "copy the selection to the clipboard"),
-			macItem("Paste", "⌘V", "paste the clipboard"),
-			macItem("Paste and Match Style", "⇧⌘V", "paste the clipboard's text without its formatting"),
-			macItem("Delete", "", "delete the selection"),
-			macItem("Select All", "⌘A", "select all"),
+			macEdit("Undo", "⌘Z", ctxUndo, needsEditable),
+			macEdit("Redo", "⇧⌘Z", ctxRedo, needsEditable),
+			macEdit("Cut", "⌘X", ctxCut, needsEditSelection),
+			macEdit("Copy", "⌘C", ctxCopy, needsSelection),
+			macEdit("Paste", "⌘V", ctxPaste, needsEditClipboard),
+			macEdit("Paste and Match Style", "⇧⌘V", ctxPastePlain, needsEditClipboard),
+			macEdit("Delete", "", ctxDelete, needsEditSelection),
+			macEdit("Select All", "⌘A", ctxSelectAll, needsNothing),
 			macSub("Find", "",
 				macItem("Search the Web…", "⌥⌘F", "focus its address bar to search the web"),
 				macCmd("Find…", "⌘F", cmdFind, needsNothing),
@@ -274,12 +293,16 @@ func voKeyEquivalent(s string) string {
 }
 
 // macMenuBar is what the menu bar's menus share (chromeMenu.menuBar): the
-// tab's history and closed tabs as the bar opened, which enable its items,
-// and whether no key came since VO-M opened it (a second VO-M is VO-M-M).
+// tab's history and closed tabs as the bar opened, and the page's focus as
+// a menu opened (whether it is an editable field, whether text is selected,
+// in it or in the page) and the clipboard (text on it), which enable its
+// items, and whether no key came since VO-M opened it (a second VO-M is
+// VO-M-M).
 type macMenuBar struct {
-	back, forward bool
-	closed        []string
-	fresh         bool
+	back, forward                 bool
+	closed                        []string
+	editable, selected, clipboard bool
+	fresh                         bool
 	// page is the tab the bar opened over: the bar belongs to Chrome's window,
 	// so a change of the page's address doesn't close it, only another tab.
 	page playwright.Page
@@ -298,6 +321,14 @@ func newMacMenu(bar *macMenuBar, kind chromeMenuKind, items []chromeMenuItem, pa
 			m.enabled[i] = bar.forward
 		case needsClosedTab:
 			m.enabled[i] = len(bar.closed) > 0
+		case needsSelection:
+			m.enabled[i] = bar.selected
+		case needsEditable:
+			m.enabled[i] = bar.editable
+		case needsEditSelection:
+			m.enabled[i] = bar.editable && bar.selected
+		case needsEditClipboard:
+			m.enabled[i] = bar.editable && bar.clipboard
 		case needsNever:
 		default:
 			m.enabled[i] = true
@@ -311,6 +342,36 @@ func newMacMenu(bar *macMenuBar, kind chromeMenuKind, items []chromeMenuItem, pa
 	}
 	return m
 }
+
+// macEditState is whether the page's focus is an editable field, and
+// whether text is selected (in the field, or in the page outside one), as
+// Chrome validates its Edit menu's items, with a's lock held.
+func macEditState(a *announcer) (editable, selected bool) {
+	if a == nil || a.cdp == nil {
+		return false, false
+	}
+	var st struct {
+		Editable bool `json:"editable"`
+		Selected bool `json:"selected"`
+	}
+	if err := callOnFocus(a, macEditStateJS, &st); err != nil {
+		return false, false
+	}
+	a.cdp.Send("Runtime.releaseObjectGroup", map[string]any{"objectGroup": reportGroup}) //nolint:errcheck // best-effort cleanup
+	return st.Editable, st.Selected
+}
+
+// macEditStateJS is macEditState's, for this, the focused element (the body
+// with none).
+const macEditStateJS = `function () {
+  const t = (` + contextMenuKindJS + `)(this, false);
+  let selected = t.selected;
+  if (!selected && t.kind !== 'editable') {
+    const s = getSelection();
+    selected = !!(s && !s.isCollapsed && s.toString().trim());
+  }
+  return { editable: t.kind === 'editable', selected };
+}`
 
 // voMenuBarItemSpeech is what VoiceOver says of the bar's selected menu.
 func voMenuBarItemSpeech(bar *chromeMenu) []string {
@@ -396,6 +457,8 @@ func voMenuBarKey(b *Browser, a *announcer, unlock func(), m *chromeMenu, key st
 			back, forward = index > 0, index < count-1
 		}
 		m.menuBar.back, m.menuBar.forward, m.menuBar.closed = back, forward, b.closedTabs
+		m.menuBar.editable, m.menuBar.selected = macEditState(a)
+		m.menuBar.clipboard = a.nvda != nil && a.nvda.clipboard != ""
 		items := it.subItems
 		if it.mac == "History" {
 			items = macMenuBarItems(b.closedTabs)[bar.sel].subItems // its recently closed tabs as they are now
@@ -522,8 +585,26 @@ func chooseMacMenuItem(b *Browser, a *announcer, unlock func(), m *chromeMenu) (
 	it := m.items[m.sel]
 	path := macMenuPath(m)
 	a.vo.chromeMenu = nil
-	unlock()
 	report := func(msg string) (bool, *string, error) { return true, &msg, nil }
+	if menuEdits(it.act) {
+		// The Edit menu's Undo, Redo, Cut, Copy, Paste, Paste and Match
+		// Style, Delete and Select All: Chrome's undo:, redo:, cut:, copy:,
+		// paste:, pasteAndMatchStyle:, delete: and selectAll: run
+		// WebContents::Undo, Redo, … on the focused frame, as the context
+		// menu's items do; VoiceOver echoes what they did to the field.
+		echo := voMenuEditEcho(a, it.act)
+		clip := ""
+		if a.nvda != nil {
+			clip = a.nvda.clipboard
+		}
+		unlock()
+		msg, err := runMenuEdit(b, it.act, "Chrome's menu bar: chose "+path, it.mac, clip, true, echo)
+		if err != nil {
+			return true, nil, err
+		}
+		return report(msg)
+	}
+	unlock()
 	var msg string
 	var err error
 	switch {

@@ -85,6 +85,67 @@ func TestVoiceOverMenuBarItems(t *testing.T) {
 	if m.enabled[3] {
 		t.Error("Reopen Closed Tab enabled with no closed tab")
 	}
+
+	// The Edit menu's editing items run the context menu's commands, with
+	// AppKit's key equivalents (Delete has none).
+	edit := menu("Edit")
+	var editTitles []string
+	for _, it := range edit[:8] {
+		editTitles = append(editTitles, it.mac)
+	}
+	if want := []string{"Undo", "Redo", "Cut", "Copy", "Paste", "Paste and Match Style", "Delete", "Select All"}; !slices.Equal(editTitles, want) {
+		t.Errorf("Edit %q, want %q", editTitles, want)
+	}
+	for _, c := range []struct {
+		item, key string
+		act       chromeMenuAction
+	}{
+		{"Undo", "⌘Z", ctxUndo},
+		{"Redo", "⇧⌘Z", ctxRedo},
+		{"Cut", "⌘X", ctxCut},
+		{"Copy", "⌘C", ctxCopy},
+		{"Paste", "⌘V", ctxPaste},
+		{"Paste and Match Style", "⇧⌘V", ctxPastePlain},
+		{"Delete", "", ctxDelete},
+		{"Select All", "⌘A", ctxSelectAll},
+	} {
+		it := find(edit, c.item)
+		if it.macKey != c.key || it.act != c.act || it.cmd != 0 || it.what != "" || !menuEdits(it.act) {
+			t.Errorf("Edit > %s: key %q, act %v, cmd %v, what %q; want %q, %v", c.item, it.macKey, it.act, it.cmd, it.what, c.key, c.act)
+		}
+	}
+	// Each is enabled only when its command applies: a selection for Cut,
+	// Copy and Delete (Cut and Delete in a field), a field for Undo and Redo,
+	// a field and text on the clipboard for the pastes; Select All always.
+	enabled := func(bar *macMenuBar) []string {
+		m := newMacMenu(bar, ctxMenuBarMenu, edit, nil, "")
+		var on []string
+		for i, it := range m.items[:8] {
+			if m.enabled[i] {
+				on = append(on, it.mac)
+			}
+		}
+		return on
+	}
+	for _, c := range []struct {
+		name string
+		bar  macMenuBar
+		want []string
+	}{
+		{"the page, nothing selected", macMenuBar{clipboard: true}, []string{"Select All"}},
+		{"the page's selection", macMenuBar{selected: true, clipboard: true}, []string{"Copy", "Select All"}},
+		{"a field, empty clipboard", macMenuBar{editable: true}, []string{"Undo", "Redo", "Select All"}},
+		{"a field, text on the clipboard", macMenuBar{editable: true, clipboard: true}, []string{"Undo", "Redo", "Paste", "Paste and Match Style", "Select All"}},
+		{"a field's selection", macMenuBar{editable: true, selected: true}, []string{"Undo", "Redo", "Cut", "Copy", "Delete", "Select All"}},
+	} {
+		if got := enabled(&c.bar); !slices.Equal(got, c.want) {
+			t.Errorf("%s: enabled %q, want %q", c.name, got, c.want)
+		}
+	}
+	// With nothing to undo or select, the menu opens on Select All.
+	if m := newMacMenu(&macMenuBar{}, ctxMenuBarMenu, edit, nil, ""); m.items[m.sel].mac != "Select All" {
+		t.Errorf("Edit on the page opens on %q", m.items[m.sel].mac)
+	}
 }
 
 // VoiceOver reads an item's title, its key equivalent, its role and
@@ -99,9 +160,19 @@ func TestVoiceOverMenuBarSpeech(t *testing.T) {
 		}
 	}
 	edit := macMenuBarItems(nil)[3]
-	m := newMacMenu(&macMenuBar{}, ctxMenuBarMenu, edit.subItems, nil, "")
+	m := newMacMenu(&macMenuBar{editable: true}, ctxMenuBarMenu, edit.subItems, nil, "")
 	if got, want := voChromeMenuItemSpeech(m), []string{"Undo", "Command-Z", "menu item"}; !slices.Equal(got, want) {
 		t.Errorf("Undo: %q, want %q", got, want)
+	}
+	for title, want := range map[string][]string{
+		"Paste and Match Style": {"Paste and Match Style", "Shift-Command-V", "menu item"},
+		"Delete":                {"Delete", "menu item"},
+		"Select All":            {"Select All", "Command-A", "menu item"},
+	} {
+		m.sel = slices.IndexFunc(m.items, func(it chromeMenuItem) bool { return it.mac == title })
+		if got := voChromeMenuItemSpeech(m); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", title, got, want)
+		}
 	}
 	m.sel = slices.IndexFunc(m.items, func(it chromeMenuItem) bool { return it.mac == "Find" })
 	if got, want := voChromeMenuItemSpeech(m), []string{"Find", "menu item", "submenu"}; !slices.Equal(got, want) {
